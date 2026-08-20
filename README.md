@@ -2,361 +2,941 @@
 
 **Understand where your money goes. Plan what comes next.**
 
-Finora is a local-first personal finance dashboard. It tracks income and expenses,
-shows you monthly cashflow, keeps category budgets honest, follows subscriptions and
-recurring bills, and works out what your savings goals actually require each month.
+Finora is a local-first personal finance dashboard for tracking income and expenses, managing budgets, following recurring payments, planning savings goals, and understanding monthly cashflow.
 
-Everything lives in your browser. There is no account, no server, and no network
-request of any kind after the page has loaded.
+It is designed as a privacy-first browser application: there is no account system, no backend, no cloud database, and no financial data is sent to a server.
 
-- **Live demo:** _(deployment link goes here)_
-- **Screenshots:** _(add `docs/screenshots/` images here)_
+[Live Demo](https://allahverdi-dev.github.io/finora/) · [GitHub Repository](https://github.com/allahverdi-dev/finora)
 
 ---
 
-## Contents
+## Preview
 
+### Dashboard — Light
+
+![Finora dashboard in light theme](docs/screenshots/dashboard-light.png)
+
+### Dashboard — Dark
+
+![Finora dashboard in dark theme](docs/screenshots/dashboard-dark.png)
+
+### Mobile Dashboard
+
+![Finora mobile dashboard](docs/screenshots/dashboard-mobile.png)
+
+<details>
+<summary><strong>More screens</strong></summary>
+
+### Transactions
+
+![Finora transactions screen](docs/screenshots/transactions.png)
+
+### Budgets
+
+![Finora budgets screen](docs/screenshots/budgets.png)
+
+### Recurring Payments
+
+![Finora recurring payments screen](docs/screenshots/recurring.png)
+
+### Savings Goals
+
+![Finora savings goals screen](docs/screenshots/goals.png)
+
+</details>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
 - [Features](#features)
+- [First-Run Profile Setup](#first-run-profile-setup)
 - [Technology](#technology)
 - [Architecture](#architecture)
-- [Project structure](#project-structure)
-- [State model](#state-model)
-- [Storage strategy](#storage-strategy)
+- [Project Structure](#project-structure)
+- [State Model](#state-model)
+- [Storage Strategy](#storage-strategy)
+- [Data Validation and Recovery](#data-validation-and-recovery)
 - [Privacy](#privacy)
 - [Security](#security)
-- [Responsive behaviour](#responsive-behaviour)
+- [Responsive Design](#responsive-design)
 - [Accessibility](#accessibility)
-- [Running locally](#running-locally)
+- [Running Locally](#running-locally)
 - [Tests](#tests)
-- [Limitations](#limitations)
-- [Future improvements](#future-improvements)
+- [Deployment](#deployment)
+- [Known Limitations](#known-limitations)
+- [Future Improvements](#future-improvements)
 - [AI-Assisted Development](#ai-assisted-development)
 - [License](#license)
 - [Author](#author)
 
 ---
 
+## Overview
+
+Finora is not a banking client, trading platform, crypto dashboard, or AI financial advisor.
+
+It is a browser-based personal finance workspace focused on five practical questions:
+
+1. How much came in this month?
+2. Where did the money go?
+3. Am I staying within my budgets?
+4. What recurring costs are coming next?
+5. Am I making progress toward my savings goals?
+
+All financial figures shown in the interface are derived from the current application state instead of being stored as duplicated pre-computed totals.
+
+---
+
 ## Features
 
-### Overview
-A month at a glance: total balance, income, spending and the amount saved, each with a
-comparison against the previous month. Below that, a cashflow chart, a spending
-breakdown by category, recent transactions, payments due in the next 30 days, budget
-progress, and a small set of financial-health figures. Every number is derived from
-your transactions at render time — nothing is stored pre-computed, so nothing can drift
-out of step. Changing the selected month recalculates the whole screen.
+### Financial Overview
+
+The dashboard provides a monthly snapshot of the user's finances:
+
+- Total balance
+- Monthly income
+- Monthly expenses
+- Savings amount
+- Savings rate
+- Cashflow trend
+- Spending by category
+- Recent transactions
+- Upcoming recurring payments
+- Budget progress
+- Lightweight financial health indicators
+
+Changing the active month recalculates the relevant figures.
 
 ### Transactions
-Full create, edit and delete, with search across descriptions, notes and category names.
-Filter by date range, category, account, income/expense, and whether an entry came from a
-recurring item. Sort by description, category, date or amount. Deleting asks for
-confirmation *and* offers an undo, because a mis-click on a money record should never be
-final. Filters and sorting live in the URL, so any view of the ledger can be bookmarked
-or reached with the back button.
+
+Finora supports full transaction management:
+
+- Create transactions
+- Edit transactions
+- Delete transactions
+- Undo deletion
+- Search by title, notes, and category
+- Filter by date
+- Filter by category
+- Filter by account
+- Filter by income or expense
+- Filter by recurring status
+- Sort by description, category, date, or amount
+
+Transaction filters and sorting are represented in navigation state so browser back/forward behaviour remains useful.
 
 ### Budgets
-Monthly limits per category. Each budget reports allocated, spent, remaining and
-percentage used, with three states — on track, approaching limit, over budget. The state
-is carried by a text label and a chip as well as by colour. One budget per category per
-month is enforced at both the form and the storage layer. Budgets can be copied forward
-from the previous month.
 
-### Recurring and subscriptions
-Bills, subscriptions and recurring income on weekly, monthly, quarterly or yearly
-schedules. Each is normalised to a monthly-equivalent figure, which is the only honest way
-to compare a weekly transit pass with a yearly subscription. Items can be paused and
-resumed. Occurrences due in the next 30 days are listed, and marking one paid creates the
-matching transaction — once, never twice, and without skipping any occurrence in between.
+Monthly category budgets include:
 
-### Goals
-Savings goals with progress, remaining amount, months left and a suggested monthly
-contribution. Goals without a target date are a first-class case: they show progress and
-simply do not suggest a monthly figure, rather than inventing a deadline you never set.
+- Allocated amount
+- Amount spent
+- Remaining amount
+- Percentage used
+- On-track state
+- Approaching-limit state
+- Over-budget state
+
+Budget status is communicated using text and visual indicators rather than colour alone.
+
+Finora also prevents duplicate budgets for the same category and month.
+
+### Recurring Payments and Subscriptions
+
+Recurring items can represent:
+
+- Bills
+- Subscriptions
+- Recurring expenses
+- Recurring income
+
+Supported frequencies:
+
+- Weekly
+- Monthly
+- Quarterly
+- Yearly
+
+Each recurring item includes a monthly-equivalent calculation so costs with different billing frequencies can be compared fairly.
+
+Examples:
+
+```text
+weekly     → amount × 52 ÷ 12
+monthly    → amount
+quarterly  → amount ÷ 3
+yearly     → amount ÷ 12
+```
+
+Recurring items can be:
+
+- Created
+- Edited
+- Paused
+- Resumed
+- Deleted
+- Marked as paid
+
+Marking an occurrence as paid creates the matching transaction while protecting against duplicate creation.
+
+### Upcoming Payments
+
+Finora calculates recurring payments due in the next 30 days and surfaces them in the dashboard and recurring-payment experience.
+
+### Savings Goals
+
+Users can create goals with:
+
+- Goal name
+- Target amount
+- Current amount
+- Target date
+- Progress percentage
+- Remaining amount
+- Suggested monthly contribution
+
+Goals without a deadline are supported without inventing an artificial target date.
 
 ### Analytics
-Income, spending, cashflow and savings rate over 1, 3, 6 or 12 months, with category
-rankings and a month-by-month table. Every chart is accompanied by the same figures in a
-table and in a written summary.
 
-### Import / export
-JSON backup export and import, and CSV export and import for transactions. CSV import
-shows a row-by-row preview with validation and duplicate detection before anything is
-saved.
+The analytics experience supports:
+
+- Income over time
+- Spending over time
+- Cashflow
+- Savings rate
+- Category rankings
+- Month-over-month comparisons
+- Periods of 1M, 3M, 6M, and 1Y
+
+Charts are rendered with SVG and are not the only representation of important financial information.
+
+### Import and Export
+
+Finora supports:
+
+- JSON backup export
+- JSON backup import
+- CSV transaction export
+- CSV transaction import
+
+CSV imports are validated before being applied.
+
+The preview flow checks issues such as:
+
+- Invalid dates
+- Invalid amounts
+- Missing values
+- Invalid transaction types
+- Possible duplicates
+
+Malformed rows are not silently committed.
+
+### Multiple Currencies
+
+Supported currencies include:
+
+- USD
+- EUR
+- GBP
+- AZN
+
+Formatting uses `Intl.NumberFormat`.
+
+Finora deliberately does not invent exchange rates. When values cannot be safely combined across currencies, they remain separate.
+
+### Themes
+
+Available appearance modes:
+
+- System
+- Light
+- Dark
+
+The selected preference is persisted locally.
+
+An early theme bootstrap prevents an unnecessary flash of the wrong theme during startup.
+
+---
+
+## First-Run Profile Setup
+
+Finora includes a small local profile experience.
+
+When a new user opens the application for the first time, Finora asks only for a display name.
+
+This is **not authentication** and does not create an online account.
+
+The profile does not require:
+
+- Email
+- Password
+- Surname
+- Date of birth
+- Financial credentials
+
+The display name is stored locally in browser storage and is used to personalize the interface.
+
+For example:
+
+```text
+Good morning, Alex
+Good afternoon, Alex
+Good evening, Alex
+```
+
+The greeting is based on the user's local browser time.
+
+The sidebar avatar is generated from the name's initials.
+
+Examples:
+
+```text
+Alex         → A
+Alex Morgan  → AM
+```
+
+The display name can later be changed in:
+
+```text
+Settings → Profile
+```
+
+### Existing-user safety
+
+The profile feature was introduced after Finora's original local storage schema.
+
+Existing users with financial data but no display name are shown only the lightweight name step.
+
+Their existing:
+
+- Transactions
+- Budgets
+- Goals
+- Accounts
+- Categories
+- Recurring items
+- Preferences
+
+are preserved.
+
+Users are not sent through the full onboarding flow again.
 
 ---
 
 ## Technology
 
-- HTML5, CSS3, vanilla JavaScript (ES modules)
-- **Zero runtime dependencies.** No framework, no CSS framework, no charting library,
-  no polyfills, no web fonts.
-- **No build step.** The files served are the files written.
-- Browser APIs used: IndexedDB, localStorage, `Intl.NumberFormat`, `Intl.DateTimeFormat`,
-  `matchMedia`, History, `FileReader`, Blob, `MutationObserver`-free DOM building.
+Finora intentionally keeps its stack small.
 
-Charts are hand-built SVG. Icons are hand-drawn inline SVG paths. Typography uses the
-system font stack, which is why there are no font requests.
+- HTML5
+- CSS3
+- Vanilla JavaScript
+- ES modules
+- IndexedDB
+- localStorage fallback
+- SVG charts
+- Browser APIs
+- Node.js only for the local server and test runner
 
-`package.json` exists only so Node treats `.js` files as ES modules when running the test
-suite from the command line. It declares no dependencies, and the application itself never
-touches it.
+### Zero runtime dependencies
+
+The application uses:
+
+- No React
+- No Vue
+- No Angular
+- No Svelte
+- No Tailwind
+- No Bootstrap
+- No jQuery
+- No charting library
+- No UI component library
+- No web font dependency
+- No backend SDK
+
+There is no production build step.
+
+The files served by GitHub Pages are the application files in the repository.
 
 ---
 
 ## Architecture
 
-Three layers, with a strict dependency direction — views depend on domain modules, domain
-modules depend on the store, and nothing depends on views.
+Finora separates UI, domain logic, application state, validation, and persistence.
 
+```text
+Views
+  │
+  ▼
+Domain modules
+  │
+  ▼
+Store
+  │
+  ▼
+Schema / validation
+  │
+  ▼
+Storage
 ```
-views/  ──▶  domain modules  ──▶  store  ──▶  schema (validation)  ──▶  storage
- (DOM)      (pure selectors     (state +      (repair boundary)      (IndexedDB /
-             + mutations)        pub-sub)                             localStorage)
+
+More specifically:
+
+```text
+views/
+   │
+   ▼
+transactions.js
+budgets.js
+recurring.js
+goals.js
+analytics.js
+profile.js
+   │
+   ▼
+store.js
+   │
+   ▼
+schema.js
+   │
+   ▼
+migrations.js
+   │
+   ▼
+storage.js
 ```
 
-**Pure selectors.** Filtering, totals, budget evaluation, recurring maths, goal progress
-and analytics are pure functions of `state`. They contain no DOM code, which is why they
-can be unit-tested directly and reused by several screens without duplication.
+### Domain logic
 
-**One validation boundary.** Everything entering the application from outside — storage, a
-JSON backup, a CSV file — passes through `normalizeState` in `js/schema.js`. Views never
-defend against malformed records because malformed records cannot reach them.
+Important financial calculations are kept outside the DOM layer.
 
-**One DOM toolkit.** `js/ui.js` is the only module that builds DOM, and it never parses
-HTML strings. There is no `innerHTML` anywhere in the codebase.
+This includes logic for:
 
-**Charts are decoupled from state.** `js/charts.js` takes plain data and returns DOM. It
-imports nothing from the store, so a chart can be rendered from a test or from any view.
+- Monthly totals
+- Transaction filtering
+- Transaction sorting
+- Budget evaluation
+- Savings calculations
+- Recurring frequency maths
+- Upcoming occurrences
+- Goal progress
+- Goal contribution recommendations
+- Analytics
+- Profile validation and initials
+
+Keeping this logic separate makes it easier to test and reuse.
+
+### Validation boundary
+
+Data entering Finora from:
+
+- IndexedDB
+- localStorage
+- JSON backups
+- CSV imports
+
+is treated as untrusted.
+
+`js/schema.js` provides the canonical normalization boundary before data reaches the rest of the application.
+
+### DOM construction
+
+The application avoids raw HTML injection.
+
+UI elements are created using DOM APIs such as:
+
+```js
+document.createElement();
+textContent;
+append();
+```
+
+There is no application path that requires inserting user-provided content through `innerHTML`.
+
+### Charts
+
+Charts are implemented with SVG.
+
+Chart rendering is kept separate from the store so visualization code can consume plain data rather than owning financial state.
 
 ---
 
-## Project structure
+## Project Structure
 
-```
-index.html            App shell, inline anti-flash theme script
-serve.js              Zero-dependency static server for local development
-package.json          Module type + test script only; no dependencies
-
-css/
-  tokens.css          Every colour, space, radius, duration and font token
-  reset.css           Minimal reset, reduced-motion handling
-  base.css            Element defaults, focus rings, tabular numerals
-  layout.css          App shell, sidebar, topbar, page header, grids
-  components.css      Buttons, cards, tables, forms, chips, dialogs, toasts
-  charts.css          Chart primitives
-  dashboard.css       Overview screen
-  transactions.css    Ledger
-  budgets.css         Budgets
-  recurring.css       Recurring and subscriptions
-  goals.css           Savings goals
-  analytics.css       Analytics
-  settings.css        Settings, import preview, onboarding
-  utilities.css       Small single-purpose helpers
-  responsive.css      All breakpoint behaviour, in one place
-
-js/
-  app.js              Boot sequence, routing, theme, error boundary
-  config.js           Schema version, enums, defaults, navigation
-  utils.js            Money, dates, text, numbers — all pure
-  schema.js           Canonical state shape and the validation boundary
-  migrations.js       Versioned schema upgrades
-  storage.js          IndexedDB with localStorage and memory fallbacks
-  store.js            State, subscriptions, debounced persistence
-  router.js           Hash routing with query-string state
-  ui.js               DOM toolkit, icons, dialogs, toasts, focus management
-  charts.js           SVG charts with accessible equivalents
-  forms.js            Modal create/edit forms
-  transactions.js     Filtering, sorting, totals, CRUD
-  budgets.js          Budget evaluation and CRUD
-  recurring.js        Frequency maths, occurrences, mark-as-paid
-  goals.js            Progress and contribution recommendations
-  analytics.js        Time series, comparisons, rankings
-  accounts.js         Account lookups and per-currency balances
-  categories.js       Category lookups and presentation
-  import-export.js    CSV parsing/serialising, JSON backup, validation
-  demo.js             Seeded, realistic demo data
-  views/              One module per screen, plus sidebar and onboarding
-
-tests/
-  index.html          Browser test runner
-  run.js              Command-line test runner
-  harness.js          Minimal describe/test/expect
-  *.test.js           186 tests
+```text
+finora/
+│
+├── index.html
+├── package.json
+├── serve.js
+├── README.md
+├── LICENSE
+│
+├── assets/
+│   └── favicon.svg
+│
+├── css/
+│   ├── tokens.css
+│   ├── reset.css
+│   ├── base.css
+│   ├── layout.css
+│   ├── components.css
+│   ├── charts.css
+│   ├── dashboard.css
+│   ├── transactions.css
+│   ├── budgets.css
+│   ├── recurring.css
+│   ├── goals.css
+│   ├── analytics.css
+│   ├── settings.css
+│   ├── utilities.css
+│   └── responsive.css
+│
+├── js/
+│   ├── app.js
+│   ├── config.js
+│   ├── utils.js
+│   ├── profile.js
+│   ├── schema.js
+│   ├── migrations.js
+│   ├── storage.js
+│   ├── store.js
+│   ├── router.js
+│   ├── ui.js
+│   ├── charts.js
+│   ├── forms.js
+│   ├── demo.js
+│   ├── transactions.js
+│   ├── budgets.js
+│   ├── recurring.js
+│   ├── goals.js
+│   ├── analytics.js
+│   ├── accounts.js
+│   ├── categories.js
+│   ├── import-export.js
+│   │
+│   └── views/
+│       ├── sidebar.js
+│       ├── dashboard.js
+│       ├── transactions.js
+│       ├── budgets.js
+│       ├── recurring.js
+│       ├── goals.js
+│       ├── analytics.js
+│       ├── settings.js
+│       └── onboarding.js
+│
+├── docs/
+│   └── screenshots/
+│       ├── dashboard-light.png
+│       ├── dashboard-dark.png
+│       ├── dashboard-mobile.png
+│       ├── transactions.png
+│       ├── budgets.png
+│       ├── recurring.png
+│       └── goals.png
+│
+└── tests/
+    ├── index.html
+    ├── run.js
+    ├── harness.js
+    ├── domain.test.js
+    ├── io.test.js
+    ├── schema.test.js
+    ├── profile.test.js
+    └── utils.test.js
 ```
 
 ---
 
-## State model
+## State Model
+
+Finora currently uses schema version 3.
+
+A simplified representation:
 
 ```js
 {
   schemaVersion: 3,
-  transactions:  [{ id, type, title, amount, currency, categoryId, accountId,
-                    date, notes, recurringId, createdAt, updatedAt }],
-  categories:    [{ id, name, kind, color, icon }],
-  accounts:      [{ id, name, type, currency, openingBalance }],
-  budgets:       [{ id, categoryId, month, limit, createdAt, updatedAt }],
-  recurringItems:[{ id, type, title, amount, currency, categoryId, accountId,
-                    frequency, nextDate, active, lastPaidDate, notes,
-                    createdAt, updatedAt }],
-  goals:         [{ id, name, targetAmount, currentAmount, currency,
-                    targetDate, createdAt, updatedAt }],
-  preferences:   { currency, defaultAccountId, theme, monthStartDay, onboarded, displayName },
-  ui:            { currentMonth, analyticsPeriod }
+
+  transactions: [
+    {
+      id,
+      type,
+      title,
+      amount,
+      currency,
+      categoryId,
+      accountId,
+      date,
+      notes,
+      recurringId,
+      createdAt,
+      updatedAt
+    }
+  ],
+
+  categories: [
+    {
+      id,
+      name,
+      kind,
+      color,
+      icon
+    }
+  ],
+
+  accounts: [
+    {
+      id,
+      name,
+      type,
+      currency,
+      openingBalance
+    }
+  ],
+
+  budgets: [
+    {
+      id,
+      categoryId,
+      month,
+      limit,
+      createdAt,
+      updatedAt
+    }
+  ],
+
+  recurringItems: [
+    {
+      id,
+      type,
+      title,
+      amount,
+      currency,
+      categoryId,
+      accountId,
+      frequency,
+      nextDate,
+      active,
+      lastPaidDate,
+      notes,
+      createdAt,
+      updatedAt
+    }
+  ],
+
+  goals: [
+    {
+      id,
+      name,
+      targetAmount,
+      currentAmount,
+      currency,
+      targetDate,
+      createdAt,
+      updatedAt
+    }
+  ],
+
+  preferences: {
+    displayName,
+    currency,
+    defaultAccountId,
+    theme,
+    monthStartDay,
+    onboarded
+  },
+
+  ui: {
+    currentMonth,
+    analyticsPeriod
+  }
 }
 ```
 
-`type` is `income` or `expense`. `amount` is always positive; direction comes from `type`.
-Dates are `YYYY-MM-DD` strings parsed in local time — never through `new Date('...')`,
-which would parse as UTC and shift the day backwards west of Greenwich.
+Transaction amounts are stored as positive values.
 
-`frequency` is `weekly`, `monthly`, `quarterly` or `yearly`. Monthly equivalents are:
-weekly → `amount × 52 ÷ 12`, monthly → `amount`, quarterly → `amount ÷ 3`,
-yearly → `amount ÷ 12`.
+Direction is represented by:
+
+```text
+income
+expense
+```
+
+rather than relying on positive and negative numbers in the transaction model.
 
 ---
 
-## Storage strategy
+## Storage Strategy
 
-IndexedDB is the primary store. If it is missing, blocked, or fails to open within two
-seconds — private-browsing modes sometimes leave the request pending forever — Finora
-falls back to localStorage, and finally to an in-memory store so the app still runs. When
-running from memory, a persistent banner says so and recommends exporting a backup.
+Finora is local-first.
 
-The whole state is written as a single record. The dataset is small, and one atomic record
-removes an entire class of partial-write bugs. Writes are debounced.
+### Primary storage
 
-**Everything read back is validated.** `normalizeState` assumes every field may be missing,
-of the wrong type, duplicated or hostile. Its guiding rule is *repair rather than delete*:
+IndexedDB is the primary persistence layer.
 
-| Problem | What happens |
-|---|---|
-| Corrupt JSON / unreadable store | Starts clean, explains why, points at Settings for restore |
-| Record is not an object | Dropped, counted, reported |
-| Amount is NaN, zero or absurd | Dropped, counted, reported |
-| Negative transaction amount | Read as a positive expense |
-| Duplicate ids | Later record gets a new id — never dropped |
-| Invalid date | Falls back to the creation date, then to today |
-| Missing category or account | Reassigned to a recovered placeholder, never deleted |
-| Duplicate budget for a month | Merged, latest wins |
-| Negative goal balance | Clamped to zero |
-| Outdated schema | Migrated step by step |
-| Newer schema | Passed through, not mangled |
+### Fallbacks
 
-Anything changed on load is reported in a toast with a "Details" dialog listing exactly
-what was repaired or removed. Valid user data is never silently destroyed.
+If IndexedDB is unavailable, blocked, or fails to initialize, Finora can fall back to:
 
-One deliberate safeguard worth naming: if preferences are lost but records survive,
-`onboarded` defaults to **true**. Otherwise a corrupted preferences object would drop a
-returning user onto the welcome screen with their recovered data hidden behind it, where a
-single click on "Start with demo data" would destroy it.
+```text
+IndexedDB
+   ↓
+localStorage
+   ↓
+in-memory state
+```
+
+The in-memory fallback allows the application to remain usable even when persistent browser storage cannot be accessed.
+
+When persistence is unavailable, the interface warns the user instead of pretending data is safely stored.
+
+### Atomic application state
+
+The application stores its state as a coherent record rather than spreading tightly related finance data across unrelated persistence paths.
+
+This keeps migrations and recovery easier to reason about.
+
+---
+
+## Data Validation and Recovery
+
+Persisted data is never blindly trusted.
+
+Normalization handles cases such as:
+
+| Problem                  | Behaviour                                           |
+| ------------------------ | --------------------------------------------------- |
+| Corrupt stored data      | Recover safely instead of crashing                  |
+| Malformed record         | Remove or repair the affected record                |
+| Duplicate IDs            | Reissue identifiers                                 |
+| Invalid numbers          | Reject or normalize according to the field          |
+| Invalid dates            | Recover to a safe valid date where possible         |
+| Missing account/category | Reassign to a recovered placeholder                 |
+| Duplicate monthly budget | Normalize to one valid budget                       |
+| Negative goal balance    | Clamp to a safe value                               |
+| Older schema             | Run versioned migration                             |
+| Missing display name     | Preserve finance data and request only a local name |
+| Corrupt display name     | Sanitize or fall back safely                        |
+
+Finora follows a repair-first philosophy where doing so is safe.
+
+Valid financial records should not be silently destroyed because an unrelated field is malformed.
+
+### Schema migrations
+
+Versioned migrations are handled in:
+
+```text
+js/migrations.js
+```
+
+The profile update introduced:
+
+```text
+schema v2 → schema v3
+```
+
+The migration adds the local display-name capability without resetting financial history.
 
 ---
 
 ## Privacy
 
-Finora has no backend, no analytics, no telemetry and no third-party requests. Your
-financial data never leaves your browser. Open the network tab: after the initial page
-load, it stays empty.
+Finora is designed so personal finance data stays in the browser.
 
-The display name asked for on first run is the same story: a local display preference,
-not an account. There is no login, no password, no email, and the name is never sent
-anywhere — it is stored in the same local record as everything else and only used to
-personalise greetings and the sidebar.
+The application has:
 
-The flip side is that clearing your browser data deletes everything, name included.
-Export a JSON backup from **Settings → Data** if the data matters to you.
+- No backend
+- No user-account server
+- No analytics service
+- No telemetry
+- No banking integration
+- No advertising SDK
+- No cloud database
+
+The local display name used for personalization also stays in browser storage.
+
+Finora does not need a password because there is no remote Finora account to authenticate against.
+
+### Important local-first trade-off
+
+Local-first storage also means the browser is responsible for the data.
+
+Clearing site data can remove:
+
+- Transactions
+- Budgets
+- Goals
+- Recurring items
+- Preferences
+- Local profile information
+
+Users should export a JSON backup if their local data matters.
 
 ---
 
 ## Security
 
-Imported files and persisted browser data are both treated as untrusted input.
+Finora treats browser storage and imported files as untrusted input.
 
-- **No `innerHTML`, anywhere.** All DOM is built with `createElement` and `textContent`,
-  through a single toolkit module. `ui.js` throws if asked to render raw HTML. There is no
-  HTML-parsing path for hostile data to travel down.
-- **No `eval`, no `Function` constructor, no inline event handlers.** The one inline
-  `<script>` in `index.html` is the anti-flash theme reader, which touches only
-  `localStorage` and `documentElement.dataset`.
-- **Search never compiles user input into a RegExp.** Matching is normalised substring
-  comparison, so there is no pattern injection and no catastrophic backtracking. A search
-  for `.*` finds transactions containing the literal characters, not everything.
-- **Text is bounded and sanitised at the boundary.** Control characters are stripped;
-  titles and notes are length-capped; amounts are clamped to a sane maximum so one bad
-  import row cannot distort every chart.
-- **No secrets, no credentials, no keys.** There is nothing to leak, because there is
-  nothing to authenticate against.
+### No raw user HTML
+
+User-controlled values are rendered using safe text APIs.
+
+### No dynamic code execution
+
+The application does not use:
+
+- `eval`
+- `Function` constructor
+- inline user-defined JavaScript
+- executable imported content
+
+### Safe search
+
+Search uses normalized text matching.
+
+User input is not compiled into a raw regular expression.
+
+A search such as:
+
+```text
+.*
+```
+
+is treated as literal text rather than executable pattern syntax.
+
+### Bounded text and numbers
+
+Imported and persisted values are normalized to reduce the risk of malformed input affecting layout or calculations.
+
+### No application secrets
+
+Finora contains no:
+
+- API keys
+- access tokens
+- user passwords
+- bank credentials
+
+because it does not depend on authenticated external services.
 
 ---
 
-## Responsive behaviour
+## Responsive Design
 
-Verified with no horizontal overflow on every route at 1440, 1280, 1024, 768, 430, 390 and
-360px.
+Finora has been checked at:
 
-**Desktop (> 1024px)** — persistent sidebar, multi-column dashboard, and a real `<table>`
-for the ledger, since tabular data deserves table semantics.
+```text
+1440px
+1280px
+1024px
+768px
+430px
+390px
+360px
+```
 
-**Tablet (≤ 1024px)** — the sidebar becomes an overlay drawer with a scrim, focus moves
-into it while open, and Escape closes it. Grids collapse to fewer columns.
+with no intended horizontal page overflow.
 
-**Mobile (≤ 720px)** — deliberately a different design, not a scaled-down desktop:
+### Desktop
 
-- Bottom tab bar replaces the sidebar entirely; the drawer is switched off.
-- The ledger becomes a day-grouped list with running daily totals. A seven-column table on
-  a phone is either unreadable or needs sideways scrolling, so it is not used.
-- Filters move into a sheet; every control moves with them, including the date inputs,
-  whose intrinsic width alone exceeds half a 360px screen.
-- Dialogs become bottom sheets with safe-area padding.
-- Touch targets grow to 40–44px; inputs use 16px text to stop iOS zooming on focus.
-- Charts are rendered at a smaller viewBox with fewer months.
+Desktop uses:
 
-**≤ 380px** — KPI tiles and goal statistics go to a single column, header actions stack.
-Goals remain readable at 360px.
+- Persistent sidebar
+- Multi-column dashboard
+- Financial summary panels
+- Full transaction table
+- Rich analytics layouts
+
+### Tablet
+
+At tablet widths:
+
+- Navigation becomes more compact
+- Sidebar behaviour changes
+- Multi-column layouts reduce their column count
+- Controls reorganize to preserve readable spacing
+
+### Mobile
+
+Mobile is intentionally not just a scaled-down desktop layout.
+
+It uses:
+
+- Bottom navigation
+- Day-grouped transaction rows
+- Touch-friendly controls
+- Mobile filter sheets
+- Bottom-sheet dialogs
+- Simplified chart presentation
+- Responsive budget cards
+- Mobile-friendly goal layouts
+
+At narrow widths, complex grids collapse to simpler vertical structures rather than introducing horizontal scrolling.
 
 ---
 
 ## Accessibility
 
-- Semantic HTML throughout: `<main>`, `<nav>`, `<header>`, `<table>` with `<caption>` and
-  `scope`, real `<label>`s, real `<a>` elements for navigation.
-- Visible focus rings on every interactive element, never suppressed.
-- Modal dialogs use `role="dialog"`, `aria-modal`, `aria-labelledby`, trap Tab in both
-  directions, close on Escape, and restore focus to whatever opened them.
-- All icon-only buttons carry `aria-label`. Toggles are `role="switch"` with `aria-checked`.
-- Sortable columns expose `aria-sort`; the active sort is announced, not just arrowed.
-- Progress bars are `role="progressbar"` with a spoken label containing the real figures.
-- **Charts are never the only source of information.** Every chart ships a visually hidden
-  data table with the exact numbers plus a written summary, because a screen reader cannot
-  read a `<path>`.
-- Budget states are conveyed by label, chip and colour together — never colour alone.
-- A live region announces saves, deletions, undo, imports and theme changes.
-- `prefers-reduced-motion: reduce` disables all animation and transitions.
-- Skip link to main content.
-- Contrast was measured with the WCAG formula against the actual computed tokens: every
-  text pair clears **4.5:1** in both themes (lowest is 4.41 → raised to 5.24 during QA).
+Accessibility work includes:
 
-This has not been through a formal WCAG audit, so no compliance level is claimed. The
-above describes what was implemented and measured.
+- Semantic HTML
+- Keyboard-operable navigation
+- Visible focus styles
+- Real form labels
+- Accessible dialogs
+- Focus trapping
+- Escape-to-close behaviour
+- Focus restoration
+- Labelled icon buttons
+- `aria-sort` for sortable tables
+- Progress semantics
+- Live-region announcements
+- Reduced-motion support
+- Skip link
+- Non-colour-only budget status
+- Accessible chart equivalents
+
+Charts include equivalent textual/tabular information so financial values are not communicated through graphics alone.
+
+Contrast was checked against the implemented light and dark design tokens.
+
+Finora does **not** claim formal WCAG conformance because the project has not been through an independent accessibility audit.
 
 ---
 
-## Running locally
+## Running Locally
 
-Finora must be served over HTTP — ES modules are blocked on `file://`.
+Finora uses ES modules, so it should be served over HTTP rather than opened directly through `file://`.
+
+### Recommended
 
 ```bash
 node serve.js
 ```
 
-Then open <http://localhost:8123>.
+Then open:
 
-Any static server works just as well:
+```text
+http://localhost:8123
+```
+
+### Other static servers
+
+Any normal static server also works.
+
+For example:
 
 ```bash
 npx serve .
 ```
+
+or:
 
 ```bash
 python -m http.server 8000
@@ -366,108 +946,218 @@ python -m http.server 8000
 
 ## Tests
 
-186 tests covering transaction calculations, monthly totals, budget evaluation and
-thresholds, savings rate, recurring monthly equivalents, occurrence generation, upcoming
-payments, mark-as-paid idempotency, goal progress and contribution recommendations,
-filtering, sorting, search (including that regex metacharacters stay literal), currency
-formatting, storage normalisation and repair, migrations, CSV parsing and import
-validation, JSON backup round-trips, routing, and date utilities.
+Finora currently has:
 
-From the command line:
+```text
+228 passing
+0 failing
+```
+
+The suite covers areas including:
+
+- Transaction calculations
+- Monthly totals
+- Income/expense behaviour
+- Budget calculations
+- Budget thresholds
+- Savings rate
+- Recurring monthly equivalents
+- Recurring occurrence generation
+- Upcoming-payment calculations
+- Mark-as-paid idempotency
+- Goal progress
+- Suggested goal contributions
+- Transaction filtering
+- Transaction sorting
+- Search
+- Currency formatting
+- Date utilities
+- State normalization
+- Schema migration
+- Corrupt-state recovery
+- CSV parsing
+- CSV validation
+- JSON backup round trips
+- Routing
+- Display-name validation
+- Unicode names
+- Display-name migration
+- Existing-user data preservation
+- Demo initialization with a local profile
+- Empty initialization with a local profile
+- Greeting generation
+- Avatar initials
+- Profile persistence
+
+### Run tests in Node
 
 ```bash
 node tests/run.js
 ```
 
-In the browser, open <http://localhost:8123/tests/>.
+### Run tests in the browser
 
-Both runners execute the same test files.
+Start the server:
 
----
+```bash
+node serve.js
+```
 
-## Limitations
+Then open:
 
-- **No currency conversion.** Finora ships no exchange rates, because a rate baked into a
-  static file is wrong the day after it is written. Totals are computed per currency and
-  never added together; where other currencies exist, the UI says so explicitly rather
-  than quietly excluding them.
-- **No transfers between accounts.** The data model is income and expenses only, so moving
-  money between your own accounts cannot be recorded without distorting both the balance
-  and the savings rate. The demo data deliberately contains no transfers rather than
-  pretending otherwise.
-- **Single device, single browser.** No sync. Moving to another browser means exporting and
-  importing a JSON backup.
-- **No bank connectivity.** Transactions are entered by hand or imported from CSV.
-- **English only.** The interface is not translated.
-- **No recurring end dates.** A recurring item runs until paused or deleted.
-- **CSV import is capped** at 5,000 rows per file.
-- **Not audited for WCAG conformance** — see [Accessibility](#accessibility).
+```text
+http://localhost:8123/tests/
+```
+
+Both runners use the same underlying test modules.
 
 ---
 
-## Future improvements
+## Deployment
 
-- Account transfers as a first-class transaction type.
-- Optional, user-supplied exchange rates for multi-currency totals.
-- Recurring items with an end date or a fixed number of occurrences.
-- Custom categories and accounts managed from Settings.
-- Encrypted export, for backups that end up in cloud storage.
-- Per-category budget rollover between months.
-- Keyboard shortcuts for the common actions.
-- Interface translations, starting with Azerbaijani.
+The project is deployed as a static site through GitHub Pages.
+
+Live version:
+
+https://allahverdi-dev.github.io/finora/
+
+Because Finora has no backend and no production build step, deployment is intentionally simple.
+
+The `main` branch is served directly as a static application.
+
+---
+
+## Known Limitations
+
+Finora is intentionally scoped as a local-first personal finance application.
+
+Current limitations include:
+
+### No cloud sync
+
+Data belongs to the current browser profile and device.
+
+There is no automatic synchronization between computers or phones.
+
+### No bank integration
+
+Transactions are entered or imported manually.
+
+Finora does not connect to banks or card providers.
+
+### No currency conversion
+
+Multiple currencies can be represented and formatted, but Finora does not fetch exchange rates.
+
+Totals are not silently converted using invented or stale rates.
+
+### No account transfers
+
+The current transaction model focuses on income and expenses.
+
+Internal transfers between accounts are not yet represented as a dedicated transaction type.
+
+### English interface
+
+The current UI ships in English.
+
+### No recurring end dates
+
+Recurring items currently focus on active/paused state and occurrence generation rather than scheduled termination dates.
+
+### Local data can be cleared
+
+Removing browser site data removes Finora's stored state unless the user has exported a backup.
+
+---
+
+## Future Improvements
+
+Potential future work includes:
+
+- Dedicated transfer transaction type
+- Recurring-payment end dates
+- Better CSV column mapping
+- Additional backup tools
+- More advanced analytics
+- Custom categories
+- More account types
+- Optional PWA/offline shell
+- Localization
+- Additional accessibility testing
+- More detailed financial-period configuration
+- Improved large-dataset performance
+- Optional user-controlled encrypted backup workflow
+
+Future features should preserve Finora's core principles:
+
+- Privacy
+- Financial correctness
+- Simplicity
+- Local ownership of data
+- No invented financial information
 
 ---
 
 ## AI-Assisted Development
 
-**This project was built with AI assistance. It was not hand-coded from scratch by the
-author, and this section exists so nobody has to guess.**
+Finora was created through an **AI-assisted / vibe-coding workflow**.
 
-Three tools were used:
+Tools used during the project include:
 
-- **ChatGPT** — early product thinking, feature scoping and refining the written
-  specification before any code existed.
-- **Google Stitch** — generated the visual direction: screen concepts, layout structure and
-  an initial design language for both desktop and mobile.
-- **Claude Code** — audited the Stitch exports, then wrote the implementation: the CSS
-  design system, the application architecture, all JavaScript modules, the test suite and
-  this README.
+- ChatGPT
+- Google Stitch
+- Claude Code
 
-### What the author did
+AI assistance was used for areas such as:
 
-- **Product direction** — decided what Finora is, and what it deliberately is not.
-- **Feature decisions** — chose the feature set, scope and priorities.
-- **Visual direction** — set the aesthetic, and rejected outputs that missed it. The final
-  colour system exists because the author rejected the generated blue-on-navy palette as
-  looking machine-made and asked for something warmer and more human.
-- **Prompt design** — wrote the detailed specifications that drove the work.
-- **Testing and QA** — exercised the application and reported what was wrong.
-- **Debugging direction** — decided which problems mattered and what to fix first.
-- **Review and iteration** — read the output, pushed back, and asked for changes.
-- **GitHub and deployment workflow** — repository, version control and hosting.
-- **Learning HTML, CSS and JavaScript fundamentals** — this project is an active part of
-  that, not a substitute for it.
+- Product planning
+- UX exploration
+- Design-system direction
+- Architecture discussion
+- Code generation
+- Refactoring
+- Test generation
+- Debugging
+- QA planning
+- Documentation
 
-### What the AI did
+The human role in the project included:
 
-Wrote essentially all of the code. The architecture, the algorithms, the validation
-layer, the accessibility implementation, the tests and the documentation were
-AI-generated, then reviewed and iterated on with the author.
+- Choosing the product direction
+- Defining feature requirements
+- Reviewing generated designs
+- Rejecting unsuitable design patterns
+- Deciding the visual direction
+- Prompt design and iteration
+- Testing the application
+- Reviewing behaviour across screen sizes
+- Identifying product issues
+- Directing fixes
+- Reviewing QA results
+- Managing GitHub and deployment
+- Learning and applying HTML, CSS, JavaScript, and Git fundamentals throughout the process
 
-This is **AI-assisted development** — vibe coding — and calling it anything else would be
-dishonest. The author's contribution is real and substantial: direction, judgement,
-taste, testing and the decision-making that shaped every part of it. But the typing was
-done by a machine.
+This project is intentionally presented as AI-assisted work rather than claiming that every line was written manually without tooling.
+
+The goal is to use AI as a development tool while still making deliberate product, UX, testing, and quality decisions.
 
 ---
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This project is licensed under the terms included in the repository's [LICENSE](LICENSE) file.
 
 ---
 
 ## Author
 
 **Allahverdi Hasanov**
-allahverdihesenov42@gmail.com
+
+Vibe Coder / AI-Assisted Builder
+
+GitHub: [@allahverdi-dev](https://github.com/allahverdi-dev)
+
+---
+
+If you are exploring the project, the best place to start is the [live demo](https://allahverdi-dev.github.io/finora/) and then the architecture and test sections above.
