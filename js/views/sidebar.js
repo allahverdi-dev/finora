@@ -10,6 +10,7 @@
 import { NAV_ITEMS } from '../config.js';
 import { el, icon, clear } from '../ui.js';
 import { buildHash } from '../router.js';
+import { initialsFor } from '../profile.js';
 
 const DESKTOP_QUERY = '(min-width: 1025px)';
 
@@ -22,6 +23,8 @@ export function createChrome({ onThemeChange }) {
   const openButton = document.getElementById('sidebar-open');
   const closeButton = document.getElementById('sidebar-close');
   const titleNode = document.getElementById('topbar-title');
+  const profileAvatar = document.querySelector('.profile__avatar');
+  const profileName = document.querySelector('.profile__name');
 
   const groups = nav.querySelectorAll('.nav-group');
   const menuGroup = groups[0];
@@ -138,5 +141,19 @@ export function createChrome({ onThemeChange }) {
     document.title = item && item.route !== '/' ? `${item.label} · Finora` : 'Finora';
   }
 
-  return { setActiveRoute, setThemeMode, closeDrawer: () => setDrawer(false) };
+  /* ---------- Profile ---------- */
+
+  /**
+   * Updates the sidebar's avatar initials and name from the local display
+   * name. No account UI, no subscription tier — just the name and a neutral
+   * note that data stays local.
+   */
+  function setProfile(displayName) {
+    const clean = typeof displayName === 'string' ? displayName : '';
+    profileName.textContent = clean || 'You';
+    const initials = initialsFor(clean);
+    profileAvatar.textContent = initials || '·';
+  }
+
+  return { setActiveRoute, setThemeMode, setProfile, closeDrawer: () => setDrawer(false) };
 }

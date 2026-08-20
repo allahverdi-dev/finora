@@ -1,16 +1,104 @@
 /**
  * First run.
  *
- * Three honest choices, no carousel and no marketing. It replaces the whole
- * screen until one is picked, because there is nothing meaningful to show
- * behind it.
+ * Two screens, chained by the caller in js/app.js:
+ *
+ *   renderWelcome  — a one-field "what should we call you" step. Used both
+ *                    for a brand-new install (before the choices below) and,
+ *                    on its own, for an existing install that predates the
+ *                    display-name feature.
+ *   renderChoices  — the original three honest choices: demo data, empty,
+ *                    or import. Unchanged in spirit; each path now carries
+ *                    the name just entered forward explicitly, because
+ *                    replacing the whole state (demo data, an imported
+ *                    backup) would otherwise silently drop it.
+ *
+ * Neither step is a carousel or marketing copy. Each replaces the whole
+ * screen until something is chosen, because there is nothing meaningful to
+ * show behind it.
  */
 
-import { commit, replaceState } from '../store.js';
-import { el, icon, toast } from '../ui.js';
+import { commit, replaceState, getState } from '../store.js';
+import { el, icon, toast, field } from '../ui.js';
 import { buildDemoState } from '../demo.js';
 import { readBackup, readFileAsText } from '../import-export.js';
+import { validateDisplayName } from '../profile.js';
 import { TAGLINE } from '../config.js';
+
+function brandHeader(title, subtitle) {
+  return el('div', {}, [
+    el('div', { className: 'onboarding__brand' }, [
+      el('span', { className: 'brandmark', attrs: { 'aria-hidden': 'true' } }, [icon('chart', { size: 20 })]),
+      el('span', { className: 'brandmark__word', text: 'Finora' })
+    ]),
+    el('h1', { className: 'onboarding__title mt-4', text: title }),
+    el('p', { className: 'onboarding__tagline', text: subtitle })
+  ]);
+}
+
+function privacyNote() {
+  return el('p', {
+    className: 'onboarding__foot',
+    text: 'Everything stays in this browser. Finora has no account, no server and makes no network requests. '
+      + 'Clearing your browser data will remove it, so export a backup if it matters.'
+  });
+}
+
+/**
+ * The "what should we call you" step. Not authentication, not an account —
+ * a local display preference, validated the same way whether it is entered
+ * here or edited later in Settings.
+ *
+ * @param {{onContinue: (name: string) => void, title?: string, subtitle?: string, submitLabel?: string}} options
+ * @returns {HTMLElement}
+ */
+export function renderWelcome({
+  onContinue,
+  title = 'Welcome to Finora',
+  subtitle = "Let's personalize your workspace.",
+  submitLabel = 'Continue'
+}) {
+  const nameControl = field({
+    id: 'profile-name',
+    label: 'Your name',
+    input: el('input', {
+      type: 'text',
+      className: 'input',
+      placeholder: 'e.g. Alex',
+      attrs: {
+        maxlength: '40',
+        autocomplete: 'name',
+        autocapitalize: 'words',
+        spellcheck: 'false'
+      }
+    })
+  });
+
+  function submit(event) {
+    if (event) event.preventDefault();
+    const result = validateDisplayName(nameControl.input.value);
+    if (!result.ok) {
+      nameControl.setError(result.error);
+      nameControl.input.focus();
+      return;
+    }
+    onContinue(result.value);
+  }
+
+  const form = el('form', { className: 'stack', attrs: { novalidate: true } }, [
+    nameControl.field,
+    el('button', { type: 'submit', className: 'btn btn--primary', text: submitLabel })
+  ]);
+  form.addEventListener('submit', submit);
+
+  const panel = el('div', { className: 'onboarding__panel' }, [
+    brandHeader(title, subtitle),
+    form,
+    privacyNote()
+  ]);
+
+  return el('div', { className: 'onboarding' }, [panel]);
+}
 
 function choice({ iconName, name, description, onClick }) {
   return el('button', { type: 'button', className: 'choice', on: { click: onClick } }, [
@@ -23,11 +111,16 @@ function choice({ iconName, name, description, onClick }) {
 }
 
 /**
+ * The demo / empty / import choice. Whichever is picked, the display name
+ * already committed by the welcome step is carried forward explicitly.
+ *
  * @param {{onDone: Function}} options
- * @returns {HTMLElement} a full-screen panel, mounted in place of the shell
+ * @returns {HTMLElement}
  */
-export function render({ onDone }) {
+export function renderChoices({ onDone }) {
   function finish() {
+    // No replaceState here, so preferences — including displayName — are
+    // simply spread forward untouched.
     commit((state) => ({
       ...state,
       preferences: { ...state.preferences, onboarded: true }
@@ -49,9 +142,18 @@ export function render({ onDone }) {
           toast(result.error, { variant: 'error' });
           return;
         }
+
+        // A backup carries its own profile if it has one — respect it,
+        // since it may be someone else's device. Only fall back to the name
+        // just typed when the backup has none of its own.
+        const typedName = getState().preferences.displayName;
         replaceState({
           ...result.state,
-          preferences: { ...result.state.preferences, onboarded: true }
+          preferences: {
+            ...result.state.preferences,
+            onboarded: true,
+            displayName: result.state.preferences.displayName || typedName
+          }
         });
         onDone();
         toast(`Restored ${result.state.transactions.length} transactions.`);
@@ -64,14 +166,7 @@ export function render({ onDone }) {
   }
 
   const panel = el('div', { className: 'onboarding__panel' }, [
-    el('div', {}, [
-      el('div', { className: 'onboarding__brand' }, [
-        el('span', { className: 'brandmark', attrs: { 'aria-hidden': 'true' } }, [icon('chart', { size: 20 })]),
-        el('span', { className: 'brandmark__word', text: 'Finora' })
-      ]),
-      el('h1', { className: 'onboarding__title mt-4', text: 'Welcome to Finora' }),
-      el('p', { className: 'onboarding__tagline', text: TAGLINE })
-    ]),
+    brandHeader('Welcome to Finora', TAGLINE),
 
     el('div', { className: 'choice-list' }, [
       choice({
@@ -80,7 +175,9 @@ export function render({ onDone }) {
         description: 'Nine months of realistic sample transactions, budgets, subscriptions and goals. '
           + 'Good for a look around — you can clear it at any time.',
         onClick: () => {
-          replaceState(buildDemoState());
+          // buildDemoState() starts from a blank slate, so the name entered
+          // moments ago has to be threaded through explicitly or it is lost.
+          replaceState(buildDemoState({ displayName: getState().preferences.displayName }));
           onDone();
           toast('Demo data loaded. Clear it from Settings whenever you like.');
         }
@@ -99,11 +196,7 @@ export function render({ onDone }) {
       })
     ]),
 
-    el('p', {
-      className: 'onboarding__foot',
-      text: 'Everything stays in this browser. Finora has no account, no server and makes no network requests. '
-        + 'Clearing your browser data will remove it, so export a backup if it matters.'
-    })
+    privacyNote()
   ]);
 
   return el('div', { className: 'onboarding' }, [panel]);

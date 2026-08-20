@@ -1,6 +1,8 @@
 import { describe, test, expect } from './harness.js';
 import { normalizeState, createEmptyState } from '../js/schema.js';
-import { replaceState, getState } from '../js/store.js';
+import { replaceState, getState, commit } from '../js/store.js';
+import { buildDemoState } from '../js/demo.js';
+import { buildBackup, readBackup } from '../js/import-export.js';
 
 import {
   filterTransactions, sortTransactions, totalsFor, categoryBreakdown,
@@ -666,5 +668,75 @@ describe('account balances', () => {
     expect(result.total).toBe(100);
     expect(result.mixed).toBeTruthy();
     expect(result.otherCurrencies).toEqual(['EUR']);
+  });
+});
+
+/* ============================================================
+   Profile: display name across store operations
+   ============================================================ */
+
+describe('display name across onboarding paths', () => {
+  test('choosing "start empty" preserves a name set moments earlier', () => {
+    // "Start empty" only flips `onboarded`, via commit — it never replaces
+    // the state — so a name committed just before must survive untouched.
+    replaceState({
+      ...createEmptyState(),
+      preferences: { ...createEmptyState().preferences, displayName: 'Nina', onboarded: false }
+    });
+    commit((state) => ({ ...state, preferences: { ...state.preferences, onboarded: true } }));
+
+    expect(getState().preferences.displayName).toBe('Nina');
+    expect(getState().preferences.onboarded).toBe(true);
+  });
+
+  test('choosing demo data preserves a name set moments earlier', () => {
+    replaceState({
+      ...createEmptyState(),
+      preferences: { ...createEmptyState().preferences, displayName: 'Nina', onboarded: false }
+    });
+
+    // Mirrors js/views/onboarding.js: read the name back out before the
+    // demo state (which starts from a blank slate) replaces everything.
+    const demo = buildDemoState({ displayName: getState().preferences.displayName });
+    replaceState(demo);
+
+    expect(getState().preferences.displayName).toBe('Nina');
+    expect(getState().preferences.onboarded).toBe(true);
+    expect(getState().transactions.length).toBeGreaterThan(0);
+  });
+
+  test('demo data with no name given still initialises cleanly', () => {
+    const demo = buildDemoState();
+    expect(demo.preferences.displayName).toBe('');
+    expect(demo.preferences.onboarded).toBe(true);
+  });
+
+  test('editing the profile name in Settings updates the persisted state', () => {
+    replaceState(createEmptyState());
+    commit((state) => ({ ...state, preferences: { ...state.preferences, displayName: 'Kova' } }));
+    expect(getState().preferences.displayName).toBe('Kova');
+
+    commit((state) => ({ ...state, preferences: { ...state.preferences, displayName: 'Reza' } }));
+    expect(getState().preferences.displayName).toBe('Reza');
+  });
+});
+
+describe('display name in JSON backups', () => {
+  test('a backup round-trip preserves the display name', () => {
+    const state = {
+      ...createEmptyState(),
+      preferences: { ...createEmptyState().preferences, displayName: 'Nina', onboarded: true }
+    };
+    const result = readBackup(JSON.stringify(buildBackup(state)));
+    expect(result.ok).toBeTruthy();
+    expect(result.state.preferences.displayName).toBe('Nina');
+  });
+
+  test('a backup without a display name restores to an empty one, not a crash', () => {
+    const backup = buildBackup(createEmptyState());
+    delete backup.data.preferences.displayName;
+    const result = readBackup(JSON.stringify(backup));
+    expect(result.ok).toBeTruthy();
+    expect(result.state.preferences.displayName).toBe('');
   });
 });

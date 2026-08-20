@@ -81,7 +81,7 @@ async function boot() {
 
   /* ---------- Onboarding gate ---------- */
 
-  function showOnboarding() {
+  function onboardingHost() {
     shell.hidden = true;
     bootNode.hidden = true;
 
@@ -90,13 +90,49 @@ async function boot() {
       host = el('div', { id: 'onboarding-host' });
       document.body.insertBefore(host, document.getElementById('dialog-root'));
     }
+    return host;
+  }
 
-    render(host, onboardingView.render({
-      onDone: () => {
+  /**
+   * Brand-new install: ask for a name, then hand off to the existing
+   * demo/empty/import choice. The name is committed to the store before the
+   * choices render, so every choice — including "Start with demo data",
+   * which replaces the whole state — can carry it forward explicitly rather
+   * than losing it.
+   */
+  function showWelcome() {
+    const host = onboardingHost();
+    render(host, onboardingView.renderWelcome({
+      onContinue: (displayName) => {
+        commit((state) => ({ ...state, preferences: { ...state.preferences, displayName } }));
+        render(host, onboardingView.renderChoices({
+          onDone: () => {
+            host.remove();
+            startApp();
+          }
+        }));
+        host.querySelector('.choice')?.focus();
+      }
+    }));
+    host.querySelector('#profile-name')?.focus();
+  }
+
+  /**
+   * An existing install — financial data, onboarding already complete — that
+   * predates the display-name feature. Asks only for a name, then goes
+   * straight into the app. Nothing about the existing data is touched.
+   */
+  function showNameOnly() {
+    const host = onboardingHost();
+    render(host, onboardingView.renderWelcome({
+      subtitle: 'One quick thing — what should Finora call you?',
+      onContinue: (displayName) => {
+        commit((state) => ({ ...state, preferences: { ...state.preferences, displayName } }));
         host.remove();
         startApp();
       }
     }));
+    host.querySelector('#profile-name')?.focus();
   }
 
   /* ---------- View rendering ---------- */
@@ -132,7 +168,10 @@ async function boot() {
       ]);
     }
 
-    if (chrome) chrome.setActiveRoute(route);
+    if (chrome) {
+      chrome.setActiveRoute(route);
+      chrome.setProfile(getState().preferences.displayName);
+    }
     if (focusMain) main.focus();
   }
 
@@ -294,8 +333,15 @@ async function boot() {
 
   /* ---------- Go ---------- */
 
-  if (!getState().preferences.onboarded) showOnboarding();
-  else startApp();
+  if (!getState().preferences.onboarded) {
+    showWelcome();
+  } else if (!getState().preferences.displayName) {
+    // An install from before the display-name feature: everything else is
+    // already set up, so ask only the one new question and move on.
+    showNameOnly();
+  } else {
+    startApp();
+  }
 }
 
 boot().catch((error) => {

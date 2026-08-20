@@ -38,9 +38,29 @@ function v1ToV2(state) {
   return next;
 }
 
+/**
+ * version 2 -> 3
+ *
+ * Introduces `preferences.displayName`, the local display name used in
+ * greetings and the sidebar. Existing installs simply gain an empty string —
+ * that is what makes the "existing user, no name yet" onboarding gate work,
+ * rather than anything about the user's financial data changing.
+ */
+function v2ToV3(state) {
+  const preferences = isPlainObject(state.preferences) ? state.preferences : {};
+  return {
+    ...state,
+    preferences: {
+      ...preferences,
+      displayName: typeof preferences.displayName === 'string' ? preferences.displayName : ''
+    }
+  };
+}
+
 /** Keyed by the version being upgraded *from*. */
 const STEPS = {
-  1: v1ToV2
+  1: v1ToV2,
+  2: v2ToV3
 };
 
 /**

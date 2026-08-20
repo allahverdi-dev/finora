@@ -8,9 +8,10 @@
 
 import { commit, getState, getStatus, replaceState, clearAll, flush } from '../store.js';
 import {
-  el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append
+  el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append, field
 } from '../ui.js';
 import { buildDemoState } from '../demo.js';
+import { validateDisplayName } from '../profile.js';
 import {
   buildBackup,
   readBackup,
@@ -232,6 +233,69 @@ async function handleJsonFile(file, refresh) {
    Panels
    ============================================================ */
 
+/**
+ * Local display name only — not an account screen. Saves on blur or Enter,
+ * using the same validation as the onboarding name step, and pushes the
+ * change straight through the store so the dashboard greeting and sidebar
+ * avatar update without a reload.
+ */
+function profilePanel(state, refresh) {
+  const nameControl = field({
+    id: 'profile-settings-name',
+    label: 'Name',
+    hint: 'Shown in greetings and the sidebar. Stored only in this browser.',
+    input: el('input', {
+      type: 'text',
+      className: 'input',
+      value: state.preferences.displayName || '',
+      attrs: { maxlength: '40', autocomplete: 'name', spellcheck: 'false' }
+    })
+  });
+
+  // Tracked locally rather than read back from `state` (a fixed snapshot
+  // from when this panel was built), so that Enter-then-blur firing save()
+  // twice in the same interaction commits and toasts only once.
+  let lastSaved = state.preferences.displayName || '';
+
+  function save() {
+    const result = validateDisplayName(nameControl.input.value);
+    if (!result.ok) {
+      nameControl.setError(result.error);
+      return;
+    }
+    nameControl.setError('');
+    if (result.value === lastSaved) return;
+    lastSaved = result.value;
+
+    commit((current) => ({
+      ...current,
+      preferences: { ...current.preferences, displayName: result.value }
+    }));
+    toast('Name updated.');
+    refresh();
+  }
+
+  // Enter saves immediately, so it works even where a programmatic blur
+  // does not fire; it then blurs as well, purely for the usual "click away"
+  // feel. Clicking or tabbing elsewhere saves on its own via blur.
+  nameControl.input.addEventListener('blur', save);
+  nameControl.input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      save();
+      nameControl.input.blur();
+    }
+  });
+
+  return card({
+    title: 'Profile',
+    flush: true,
+    body: [
+      el('div', { className: 'setting-row setting-row--stack' }, [nameControl.field])
+    ]
+  });
+}
+
 function generalPanel(state, refresh) {
   return card({
     title: 'General',
@@ -412,7 +476,8 @@ function dataPanel(state, refresh) {
             danger: true
           });
           if (!confirmed) return;
-          replaceState(buildDemoState());
+          // Resetting to demo data must not erase who is using the app.
+          replaceState(buildDemoState({ displayName: getState().preferences.displayName }));
           refresh();
           toast('Demo data loaded.');
         }
@@ -493,6 +558,7 @@ function aboutPanel() {
    ============================================================ */
 
 const PANELS = [
+  { id: 'profile', label: 'Profile' },
   { id: 'general', label: 'General' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'currency', label: 'Currency' },
@@ -502,18 +568,19 @@ const PANELS = [
 
 export function render({ state, router, refresh, onThemeChange }) {
   const query = router.current().query;
-  const activeId = PANELS.some((panel) => panel.id === query.panel) ? query.panel : 'general';
+  const activeId = PANELS.some((panel) => panel.id === query.panel) ? query.panel : 'profile';
 
   const panelHost = el('div', { className: 'settings-panels' });
 
   function renderPanel(id) {
     clear(panelHost);
     const current = getState();
-    const node = id === 'general' ? generalPanel(current, refresh)
-      : id === 'appearance' ? appearancePanel(current, onThemeChange)
-        : id === 'currency' ? currencyPanel(current, refresh)
-          : id === 'data' ? dataPanel(current, refresh)
-            : aboutPanel();
+    const node = id === 'profile' ? profilePanel(current, refresh)
+      : id === 'general' ? generalPanel(current, refresh)
+        : id === 'appearance' ? appearancePanel(current, onThemeChange)
+          : id === 'currency' ? currencyPanel(current, refresh)
+            : id === 'data' ? dataPanel(current, refresh)
+              : aboutPanel();
     append(panelHost, [node]);
   }
 

@@ -300,3 +300,109 @@ describe('normalizeState — onboarding safety', () => {
     expect(state.preferences.onboarded).toBe(true);
   });
 });
+
+describe('normalizeState — displayName', () => {
+  test('a fresh, empty state has an empty display name', () => {
+    expect(createEmptyState().preferences.displayName).toBe('');
+  });
+
+  test('a valid stored name is kept as-is', () => {
+    const { state } = normalizeState(baseState({
+      preferences: { displayName: 'Nina', onboarded: true }
+    }));
+    expect(state.preferences.displayName).toBe('Nina');
+  });
+
+  test('whitespace around a stored name is trimmed', () => {
+    const { state } = normalizeState(baseState({
+      preferences: { displayName: '  Nina  ', onboarded: true }
+    }));
+    expect(state.preferences.displayName).toBe('Nina');
+  });
+
+  test('a non-string display name does not crash normalisation', () => {
+    for (const bad of [42, null, {}, [], true]) {
+      const { state } = normalizeState(baseState({ preferences: { displayName: bad, onboarded: true } }));
+      expect(state.preferences.displayName).toBe('');
+    }
+  });
+
+  test('a single leftover character after cleaning is cleared, not kept', () => {
+    const { state, report } = normalizeState(baseState({
+      preferences: { displayName: '   A   ', onboarded: true }
+    }));
+    expect(state.preferences.displayName).toBe('');
+    expect(report.repaired).toBeGreaterThan(0);
+  });
+
+  test('a very long stored name is truncated rather than dropped', () => {
+    const { state } = normalizeState(baseState({
+      preferences: { displayName: 'N'.repeat(80), onboarded: true }
+    }));
+    expect(state.preferences.displayName).toHaveLength(40);
+  });
+
+  test('control characters in a stored name are cleaned up and reported', () => {
+    const dirty = 'Ali' + String.fromCharCode(0, 27) + 'Baba';
+    const { state, report } = normalizeState(baseState({
+      preferences: { displayName: dirty, onboarded: true }
+    }));
+    expect(state.preferences.displayName).toBe('Ali Baba');
+    expect(report.repaired).toBeGreaterThan(0);
+  });
+
+  test('missing preferences entirely still yields a usable, empty display name', () => {
+    const { state } = normalizeState({ schemaVersion: SCHEMA_VERSION });
+    expect(state.preferences.displayName).toBe('');
+  });
+});
+
+describe('migrations — v2 to v3 (displayName)', () => {
+  test('a v2 payload without preferences.displayName migrates safely', () => {
+    const migrated = migrate({
+      schemaVersion: 2,
+      preferences: { currency: 'USD', onboarded: true },
+      transactions: []
+    });
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(migrated.preferences.displayName).toBe('');
+  });
+
+  test('migration preserves every financial record already present', () => {
+    const payload = {
+      schemaVersion: 2,
+      preferences: { currency: 'USD', onboarded: true },
+      transactions: [
+        { id: 't1', type: 'expense', title: 'Rent', amount: 1450, currency: 'USD', categoryId: 'cat-rent', accountId: 'acc-current', date: '2024-05-03' }
+      ],
+      budgets: [{ id: 'b1', categoryId: 'cat-rent', month: '2024-05', limit: 1500 }],
+      recurringItems: [],
+      goals: [{ id: 'g1', name: 'Fund', targetAmount: 1000, currentAmount: 100 }]
+    };
+
+    const { state } = normalizeState(payload);
+    expect(state.transactions).toHaveLength(1);
+    expect(state.transactions[0].title).toBe('Rent');
+    expect(state.budgets).toHaveLength(1);
+    expect(state.goals).toHaveLength(1);
+    expect(state.preferences.displayName).toBe('');
+  });
+
+  test('a v1 payload migrates all the way to v3 in one pass, gaining an empty display name', () => {
+    const { state } = normalizeState({
+      schemaVersion: 1,
+      recurring: [{ id: 'r1', title: 'Rent', amount: 100, nextDate: '2024-05-01', categoryId: 'cat-rent', accountId: 'acc-current' }]
+    });
+    expect(state.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(state.recurringItems).toHaveLength(1);
+    expect(state.preferences.displayName).toBe('');
+  });
+
+  test('an already-present v2 display name is not disturbed by the version bump', () => {
+    const migrated = migrate({
+      schemaVersion: 2,
+      preferences: { currency: 'USD', onboarded: true, displayName: 'Nina' }
+    });
+    expect(migrated.preferences.displayName).toBe('Nina');
+  });
+});

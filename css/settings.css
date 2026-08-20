@@ -42,6 +42,14 @@
 .setting-row__control .select { width: 100%; }
 .setting-row--danger .setting-row__name { color: var(--danger); }
 
+/* For a row whose control is a full labelled field (label + input + hint),
+   rather than the usual label-on-left / control-on-right pair. */
+.setting-row--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.setting-row--stack .field { max-width: 360px; }
+
 /* ---------- Import preview ---------- */
 
 .import-stats {

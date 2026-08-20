@@ -93,9 +93,12 @@ const FREQUENCY = {
    ============================================================ */
 
 /**
+ * @param {{displayName?: string}} [options] carries forward the name a user
+ *   just entered during onboarding, or when resetting to demo data from
+ *   Settings — loading demo data must never erase who is using the app.
  * @returns {object} a complete, already-valid state
  */
-export function buildDemoState() {
+export function buildDemoState({ displayName = '' } = {}) {
   const random = mulberry32(20260820);
   const state = createEmptyState();
   const currency = state.preferences.currency;
@@ -354,6 +357,6 @@ export function buildDemoState() {
     ...goal
   }));
 
-  state.preferences = { ...state.preferences, onboarded: true };
+  state.preferences = { ...state.preferences, onboarded: true, displayName };
   return state;
 }

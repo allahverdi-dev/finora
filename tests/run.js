@@ -6,6 +6,7 @@
  */
 
 import './utils.test.js';
+import './profile.test.js';
 import './schema.test.js';
 import './domain.test.js';
 import './io.test.js';

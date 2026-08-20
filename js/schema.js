@@ -35,6 +35,7 @@ import {
 } from './utils.js';
 
 import { migrate } from './migrations.js';
+import { sanitizeDisplayName, isUsableDisplayName } from './profile.js';
 
 const RECOVERED_CATEGORY_ID = 'cat-recovered';
 const RECOVERED_ACCOUNT_ID = 'acc-recovered';
@@ -498,8 +499,9 @@ function normalizeGoals(raw, report) {
 /**
  * @param {boolean} hasData whether the state carries any user records —
  *   see the note on `onboarded` below
+ * @param {object} report
  */
-function normalizePreferences(raw, accounts, hasData) {
+function normalizePreferences(raw, accounts, hasData, report) {
   const source = isPlainObject(raw) ? raw : {};
   const currency = cleanCurrency(source.currency, DEFAULT_PREFERENCES.currency);
 
@@ -512,11 +514,26 @@ function normalizePreferences(raw, accounts, hasData) {
     ? clamp(Math.trunc(source.monthStartDay), 1, 28)
     : DEFAULT_PREFERENCES.monthStartDay;
 
+  // A display name is cleaned up rather than rejected outright — control
+  // characters stripped, whitespace collapsed, length capped — but if what
+  // is left is too short to greet anyone with, it is cleared rather than
+  // kept. A cleared name simply re-triggers the "what should we call you"
+  // step on next launch; it never blocks the app or loses other data.
+  const originalName = typeof source.displayName === 'string' ? source.displayName : '';
+  const sanitizedName = sanitizeDisplayName(originalName);
+  const displayName = isUsableDisplayName(sanitizedName) ? sanitizedName : '';
+  if (originalName && !displayName) {
+    note(report, 'repaired', 'The saved display name could not be used and was cleared.');
+  } else if (originalName && sanitizedName !== originalName) {
+    note(report, 'repaired', 'The saved display name contained invalid characters and was cleaned up.');
+  }
+
   return {
     currency,
     defaultAccountId,
     theme: cleanEnum(source.theme, ['system', 'light', 'dark'], DEFAULT_PREFERENCES.theme),
     monthStartDay,
+    displayName,
     /**
      * If preferences were lost or corrupted but records survived, the user has
      * plainly used Finora before. Defaulting to `false` here would drop them
@@ -573,7 +590,7 @@ export function normalizeState(raw) {
   const hasData = Boolean(
     transactions.length || budgets.length || recurringItems.length || goals.length
   );
-  const preferences = normalizePreferences(migrated.preferences, accounts, hasData);
+  const preferences = normalizePreferences(migrated.preferences, accounts, hasData, report);
 
   // Goals inherit the default currency when they do not carry one.
   for (const goal of goals) {

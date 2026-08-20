@@ -22,6 +22,7 @@ import { upcomingPayments, monthlyTotals as recurringTotals } from '../recurring
 import { monthlySeries, healthMetrics } from '../analytics.js';
 import { openTransactionForm } from '../forms.js';
 import { buildHash } from '../router.js';
+import { greetingLine } from '../profile.js';
 import {
   formatMoney,
   formatPercent,
@@ -35,16 +36,6 @@ import {
   roundMoney,
   pad2
 } from '../utils.js';
-
-const OWNER_NAME = 'Allahverdi';
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 5) return 'Still up';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
 
 /* ============================================================
    Period selector
@@ -334,7 +325,7 @@ export function render({ state, refresh, isMobile }) {
     /* ---- Header ---- */
     el('header', { className: 'page-head' }, [
       el('div', { className: 'page-head__text' }, [
-        el('h1', { className: 'greeting', text: `${greeting()}, ${OWNER_NAME}` }),
+        el('h1', { className: 'greeting', text: greetingLine(state.preferences.displayName) }),
         el('p', { className: 'page-head__sub', text: 'Understand where your money goes. Plan what comes next.' })
       ]),
       el('div', { className: 'page-head__actions' }, [

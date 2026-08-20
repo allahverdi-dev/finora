@@ -190,7 +190,7 @@ tests/
 
 ```js
 {
-  schemaVersion: 2,
+  schemaVersion: 3,
   transactions:  [{ id, type, title, amount, currency, categoryId, accountId,
                     date, notes, recurringId, createdAt, updatedAt }],
   categories:    [{ id, name, kind, color, icon }],
@@ -201,7 +201,7 @@ tests/
                     createdAt, updatedAt }],
   goals:         [{ id, name, targetAmount, currentAmount, currency,
                     targetDate, createdAt, updatedAt }],
-  preferences:   { currency, defaultAccountId, theme, monthStartDay, onboarded },
+  preferences:   { currency, defaultAccountId, theme, monthStartDay, onboarded, displayName },
   ui:            { currentMonth, analyticsPeriod }
 }
 ```
@@ -259,8 +259,13 @@ Finora has no backend, no analytics, no telemetry and no third-party requests. Y
 financial data never leaves your browser. Open the network tab: after the initial page
 load, it stays empty.
 
-The flip side is that clearing your browser data deletes everything. Export a JSON backup
-from **Settings → Data** if the data matters to you.
+The display name asked for on first run is the same story: a local display preference,
+not an account. There is no login, no password, no email, and the name is never sent
+anywhere — it is stored in the same local record as everything else and only used to
+personalise greetings and the sidebar.
+
+The flip side is that clearing your browser data deletes everything, name included.
+Export a JSON backup from **Settings → Data** if the data matters to you.
 
 ---
 

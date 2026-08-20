@@ -7,7 +7,7 @@ export const APP_NAME = 'Finora';
 export const TAGLINE = 'Understand where your money goes. Plan what comes next.';
 
 /** Bump when the persisted shape changes; add a matching step in js/migrations.js. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const STORAGE_KEY = 'finora.state';
 export const THEME_MIRROR_KEY = 'finora.theme';
@@ -102,5 +102,10 @@ export const DEFAULT_PREFERENCES = {
   theme: 'system',
   /** 1 = calendar month. Any other day starts the financial month there. */
   monthStartDay: 1,
-  onboarded: false
+  onboarded: false,
+  /**
+   * Local display preference only — not an account name, not an identity.
+   * Shown in greetings and the sidebar; never sent anywhere. See js/profile.js.
+   */
+  displayName: ''
 };
