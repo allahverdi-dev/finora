@@ -1,0 +1,545 @@
+/**
+ * Settings: general, appearance, currency and data.
+ *
+ * Every destructive action asks first and states exactly what will be lost.
+ * Imports never touch the store until the user has seen a preview and
+ * confirmed it.
+ */
+
+import { commit, getState, getStatus, replaceState, clearAll, flush } from '../store.js';
+import {
+  el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append
+} from '../ui.js';
+import { buildDemoState } from '../demo.js';
+import {
+  buildBackup,
+  readBackup,
+  transactionsToCSV,
+  buildImportPreview,
+  previewToTransactions,
+  downloadFile,
+  exportFilename,
+  readFileAsText,
+  CSV_COLUMNS
+} from '../import-export.js';
+import { addTransactions } from '../transactions.js';
+import { CURRENCIES, CURRENCY_CODES } from '../config.js';
+import { formatMoney, formatNumber } from '../utils.js';
+
+/* ============================================================
+   Building blocks
+   ============================================================ */
+
+function settingRow({ name, description, control }) {
+  return el('div', { className: 'setting-row' }, [
+    el('div', { className: 'setting-row__text' }, [
+      el('span', { className: 'setting-row__name', text: name }),
+      description ? el('span', { className: 'setting-row__desc', text: description }) : null
+    ]),
+    el('div', { className: 'setting-row__control' }, [control])
+  ]);
+}
+
+function labelledSelect(label, options, value, onChange) {
+  const node = select(options, { value });
+  node.setAttribute('aria-label', label);
+  node.addEventListener('change', () => onChange(node.value));
+  return node;
+}
+
+/* ============================================================
+   CSV import flow
+   ============================================================ */
+
+function openImportPreview(preview, refresh) {
+  const skipDuplicates = el('input', { type: 'checkbox', checked: true, id: 'import-skip-dupes' });
+
+  const stats = el('div', { className: 'import-stats' }, [
+    el('div', { className: 'import-stat import-stat--ok' }, [
+      el('span', { className: 'import-stat__value', text: formatNumber(preview.validCount) }),
+      el('span', { className: 'text-xs text-2', text: 'rows ready to import' })
+    ]),
+    el('div', { className: `import-stat${preview.invalidCount ? ' import-stat--bad' : ''}` }, [
+      el('span', { className: 'import-stat__value', text: formatNumber(preview.invalidCount) }),
+      el('span', { className: 'text-xs text-2', text: 'rows with problems' })
+    ]),
+    el('div', { className: `import-stat${preview.duplicateCount ? ' import-stat--dupe' : ''}` }, [
+      el('span', { className: 'import-stat__value', text: formatNumber(preview.duplicateCount) }),
+      el('span', { className: 'text-xs text-2', text: 'look like duplicates' })
+    ])
+  ]);
+
+  // Show a bounded sample: enough to judge the mapping, not enough to hang.
+  const sample = preview.rows.slice(0, 60);
+
+  const table = el('div', { className: 'import-scroll' }, [
+    el('table', { className: 'table preview-table' }, [
+      el('caption', { className: 'sr-only', text: 'Preview of rows to import' }),
+      el('thead', {}, [
+        el('tr', {}, ['Line', 'Date', 'Description', 'Amount', 'Category', 'Status'].map(
+          (header) => el('th', { attrs: { scope: 'col' }, text: header })
+        ))
+      ]),
+      el('tbody', {}, sample.map((row) => el('tr', { dataset: { valid: String(row.valid) } }, [
+        el('td', { className: 'num', text: String(row.line) }),
+        el('td', { className: 'num', text: row.parsed ? row.parsed.date : '—' }),
+        el('td', { className: 'truncate', text: row.parsed ? row.parsed.title : (row.raw.join(' ').slice(0, 40) || '—') }),
+        el('td', { className: 'num', text: row.parsed ? formatMoney(row.parsed.amount, row.parsed.currency) : '—' }),
+        el('td', { text: row.parsed ? row.parsed.categoryName : '—' }),
+        el('td', {}, [
+          row.valid
+            ? (row.duplicate
+                ? el('span', { className: 'chip chip--warn' }, [el('span', { className: 'chip__dot' }), el('span', { text: 'Duplicate' })])
+                : el('span', { className: 'chip chip--ok' }, [el('span', { className: 'chip__dot' }), el('span', { text: 'Ready' })]))
+            : el('span', { className: 'preview-table__reason text-xs', text: row.reason })
+        ])
+      ])))
+    ])
+  ]);
+
+  const dialog = openDialog({
+    title: 'Review before importing',
+    description: `${formatNumber(preview.totalRows)} rows found. Nothing is saved until you confirm.`,
+    wide: true,
+    body: [
+      stats,
+      preview.unmatchedCategories.length
+        ? notice(
+            `These categories are not in Finora and will be imported as "Other": `
+            + `${preview.unmatchedCategories.slice(0, 6).join(', ')}`
+            + `${preview.unmatchedCategories.length > 6 ? `, and ${preview.unmatchedCategories.length - 6} more` : ''}.`,
+            { variant: 'info', iconName: 'info' }
+          )
+        : null,
+      preview.truncated
+        ? notice(`Only the first ${formatNumber(preview.rows.length)} rows will be imported.`, { variant: 'warn', iconName: 'alert' })
+        : null,
+      el('label', { className: 'inline text-sm' }, [
+        skipDuplicates,
+        el('span', { text: 'Skip rows that look like duplicates' })
+      ]),
+      sample.length < preview.rows.length
+        ? el('p', { className: 'text-xs text-3', text: `Showing the first ${sample.length} of ${preview.rows.length} rows.` })
+        : null,
+      table
+    ],
+    footer: [
+      button('Cancel', { variant: 'ghost', onClick: () => dialog.close() }),
+      button('Import', {
+        variant: 'primary',
+        attrs: preview.validCount ? {} : { disabled: true },
+        onClick: () => {
+          const records = previewToTransactions(preview, { skipDuplicates: skipDuplicates.checked });
+          if (!records.length) {
+            toast('Nothing was imported — every valid row was a duplicate.', { variant: 'error' });
+            dialog.close();
+            return;
+          }
+          addTransactions(records);
+          dialog.close();
+          refresh();
+          toast(`Imported ${records.length} ${records.length === 1 ? 'transaction' : 'transactions'}.`);
+          announce(`${records.length} transactions imported.`);
+        }
+      })
+    ]
+  });
+
+  return dialog;
+}
+
+function pickFile(accept) {
+  return new Promise((resolve) => {
+    const input = el('input', { type: 'file', className: 'sr-only', attrs: { accept } });
+    input.addEventListener('change', () => {
+      resolve(input.files && input.files[0] ? input.files[0] : null);
+      input.remove();
+    });
+    // Cancelling the picker fires no event, so the promise simply never
+    // resolves; the detached input is garbage-collected with it.
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
+async function handleCsvFile(file, refresh) {
+  try {
+    const text = await readFileAsText(file);
+    const preview = buildImportPreview(text);
+
+    if (!preview.ok) {
+      const errorDialog = openDialog({
+        title: 'That CSV could not be read',
+        body: [
+          notice(preview.error, { variant: 'danger', iconName: 'alert' }),
+          el('p', { className: 'text-sm text-2', text: 'Finora expects a header row with at least these columns:' }),
+          el('p', { className: 'mono', text: 'Date, Title, Amount' }),
+          el('p', { className: 'text-xs text-3', text: 'Optional columns: Type, Currency, Category, Account, Notes.' })
+        ],
+        footer: button('Close', { variant: 'primary', onClick: () => errorDialog.close() })
+      });
+      return;
+    }
+
+    openImportPreview(preview, refresh);
+  } catch (error) {
+    toast(error.message || 'The file could not be read.', { variant: 'error' });
+  }
+}
+
+async function handleJsonFile(file, refresh) {
+  try {
+    const text = await readFileAsText(file);
+    const result = readBackup(text);
+
+    if (!result.ok) {
+      toast(result.error, { variant: 'error' });
+      return;
+    }
+
+    const counts = [
+      `${result.state.transactions.length} transactions`,
+      `${result.state.budgets.length} budgets`,
+      `${result.state.recurringItems.length} recurring items`,
+      `${result.state.goals.length} goals`
+    ].join(', ');
+
+    const confirmed = await confirmDialog({
+      title: 'Replace all data?',
+      message: `The backup contains ${counts}. Importing it replaces everything currently in Finora.`,
+      confirmLabel: 'Replace data',
+      danger: true,
+      detail: result.report && result.report.changed
+        ? notice(
+            `${result.report.repaired} ${result.report.repaired === 1 ? 'record was' : 'records were'} repaired and `
+            + `${result.report.dropped} could not be read.`,
+            { variant: 'warn', iconName: 'alert' }
+          )
+        : null
+    });
+
+    if (!confirmed) return;
+
+    replaceState(result.state);
+    refresh();
+    toast('Backup restored.');
+  } catch (error) {
+    toast(error.message || 'The file could not be read.', { variant: 'error' });
+  }
+}
+
+/* ============================================================
+   Panels
+   ============================================================ */
+
+function generalPanel(state, refresh) {
+  return card({
+    title: 'General',
+    flush: true,
+    body: [
+      settingRow({
+        name: 'Default account',
+        description: 'Pre-selected when adding a transaction.',
+        control: labelledSelect(
+          'Default account',
+          state.accounts.map((account) => ({ value: account.id, label: account.name })),
+          state.preferences.defaultAccountId,
+          (value) => {
+            commit((current) => ({
+              ...current,
+              preferences: { ...current.preferences, defaultAccountId: value }
+            }));
+            toast('Default account updated.');
+            refresh();
+          }
+        )
+      }),
+      settingRow({
+        name: 'Financial month starts on',
+        description: 'Choose a day other than the 1st if your pay cycle does not follow the calendar month. '
+          + 'Budgets and monthly totals follow this setting.',
+        control: labelledSelect(
+          'Financial month start day',
+          [
+            { value: '1', label: '1st (calendar month)' },
+            ...Array.from({ length: 27 }, (unused, index) => ({
+              value: String(index + 2),
+              label: `${index + 2}${[1, 21].includes(index + 2) ? 'st' : [2, 22].includes(index + 2) ? 'nd' : [3, 23].includes(index + 2) ? 'rd' : 'th'} of the previous month`
+            }))
+          ],
+          String(state.preferences.monthStartDay),
+          (value) => {
+            commit((current) => ({
+              ...current,
+              preferences: { ...current.preferences, monthStartDay: Number(value) }
+            }));
+            toast('Financial month updated.');
+            refresh();
+          }
+        )
+      })
+    ]
+  });
+}
+
+function appearancePanel(state, onThemeChange) {
+  return card({
+    title: 'Appearance',
+    flush: true,
+    body: [
+      settingRow({
+        name: 'Theme',
+        description: 'System follows your device setting and updates when it changes.',
+        control: labelledSelect(
+          'Theme',
+          [
+            { value: 'system', label: 'Match system' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' }
+          ],
+          state.preferences.theme,
+          (value) => onThemeChange(value)
+        )
+      })
+    ]
+  });
+}
+
+function currencyPanel(state, refresh) {
+  const inUse = new Set(state.transactions.map((tx) => tx.currency));
+
+  return card({
+    title: 'Currency',
+    flush: true,
+    body: [
+      settingRow({
+        name: 'Default currency',
+        description: 'Used for new records and for every total on the dashboard. '
+          + 'Finora does not convert between currencies, so amounts in other currencies are always shown separately.',
+        control: labelledSelect(
+          'Default currency',
+          CURRENCY_CODES.map((code) => ({ value: code, label: `${code} — ${CURRENCIES[code].name}` })),
+          state.preferences.currency,
+          (value) => {
+            commit((current) => ({
+              ...current,
+              preferences: { ...current.preferences, currency: value }
+            }));
+            toast(`Default currency set to ${value}.`);
+            refresh();
+          }
+        )
+      }),
+      inUse.size > 1
+        ? el('div', { className: 'setting-row' }, [
+            notice(
+              `Your data uses ${[...inUse].sort().join(', ')}. Totals are calculated per currency and never added together.`,
+              { variant: 'info', iconName: 'info' }
+            )
+          ])
+        : null
+    ]
+  });
+}
+
+function dataPanel(state, refresh) {
+  const status = getStatus();
+
+  const rows = [
+    settingRow({
+      name: 'Export JSON backup',
+      description: 'Everything: transactions, budgets, recurring items, goals and settings.',
+      control: button('Export JSON', {
+        variant: 'secondary',
+        iconName: 'download',
+        onClick: async () => {
+          await flush();
+          downloadFile(exportFilename('json'), JSON.stringify(buildBackup(getState()), null, 2), 'application/json');
+          toast('Backup downloaded.');
+        }
+      })
+    }),
+    settingRow({
+      name: 'Import JSON backup',
+      description: 'Replaces everything currently stored. You will be asked to confirm.',
+      control: button('Import JSON', {
+        variant: 'secondary',
+        iconName: 'upload',
+        onClick: async () => {
+          const file = await pickFile('.json,application/json');
+          if (file) handleJsonFile(file, refresh);
+        }
+      })
+    }),
+    settingRow({
+      name: 'Export transactions as CSV',
+      description: `Columns: ${CSV_COLUMNS.join(', ')}.`,
+      control: button('Export CSV', {
+        variant: 'secondary',
+        iconName: 'download',
+        onClick: () => {
+          if (!state.transactions.length) {
+            toast('There are no transactions to export.', { variant: 'error' });
+            return;
+          }
+          downloadFile(exportFilename('csv'), transactionsToCSV(state), 'text/csv');
+          toast(`Exported ${state.transactions.length} transactions.`);
+        }
+      })
+    }),
+    settingRow({
+      name: 'Import transactions from CSV',
+      description: 'Shows a preview with row-by-row validation before anything is saved.',
+      control: button('Import CSV', {
+        variant: 'secondary',
+        iconName: 'upload',
+        onClick: async () => {
+          const file = await pickFile('.csv,text/csv');
+          if (file) handleCsvFile(file, refresh);
+        }
+      })
+    }),
+    settingRow({
+      name: 'Reset to demo data',
+      description: 'Replaces everything with a fresh set of realistic sample data.',
+      control: button('Load demo data', {
+        variant: 'secondary',
+        onClick: async () => {
+          const confirmed = await confirmDialog({
+            title: 'Replace everything with demo data?',
+            message: 'Your current transactions, budgets, recurring items and goals will be deleted and replaced with sample data.',
+            confirmLabel: 'Load demo data',
+            danger: true
+          });
+          if (!confirmed) return;
+          replaceState(buildDemoState());
+          refresh();
+          toast('Demo data loaded.');
+        }
+      })
+    }),
+    el('div', { className: 'setting-row setting-row--danger' }, [
+      el('div', { className: 'setting-row__text' }, [
+        el('span', { className: 'setting-row__name', text: 'Delete all data' }),
+        el('span', {
+          className: 'setting-row__desc',
+          text: 'Permanently removes everything stored in this browser. Export a backup first if you might want it back.'
+        })
+      ]),
+      el('div', { className: 'setting-row__control' }, [
+        button('Delete everything', {
+          variant: 'danger',
+          iconName: 'trash',
+          onClick: async () => {
+            const confirmed = await confirmDialog({
+              title: 'Delete all Finora data?',
+              message: `This removes ${state.transactions.length} transactions, ${state.budgets.length} budgets, `
+                + `${state.recurringItems.length} recurring items and ${state.goals.length} goals from this browser. `
+                + 'This cannot be undone.',
+              confirmLabel: 'Delete everything',
+              danger: true
+            });
+            if (!confirmed) return;
+            await clearAll();
+            window.location.hash = '#/';
+            refresh();
+            toast('All data deleted.');
+          }
+        })
+      ])
+    ])
+  ];
+
+  return card({
+    title: 'Data',
+    flush: true,
+    body: [
+      status.persistent
+        ? null
+        : el('div', { className: 'setting-row' }, [
+            notice(
+              'Storage is blocked in this browser, so nothing will be saved when you close the tab. '
+              + 'Export a backup before leaving.',
+              { variant: 'danger', iconName: 'alert', title: 'Data is not being saved' }
+            )
+          ]),
+      ...rows
+    ]
+  });
+}
+
+function aboutPanel() {
+  const status = getStatus();
+  return card({
+    title: 'About',
+    body: [
+      el('p', { className: 'text-sm text-2', text: 'Finora keeps everything in this browser. No account, no server, no network requests.' }),
+      el('dl', { className: 'stack mt-4' }, [
+        el('div', { className: 'row-between' }, [
+          el('dt', { className: 'text-sm text-2', text: 'Storage' }),
+          el('dd', { className: 'text-sm', text: status.driver === 'indexeddb' ? 'IndexedDB' : status.driver === 'localstorage' ? 'localStorage (fallback)' : 'Memory only' })
+        ]),
+        el('div', { className: 'row-between' }, [
+          el('dt', { className: 'text-sm text-2', text: 'Data schema' }),
+          el('dd', { className: 'text-sm num', text: `v${getState().schemaVersion}` })
+        ])
+      ])
+    ]
+  });
+}
+
+/* ============================================================
+   View
+   ============================================================ */
+
+const PANELS = [
+  { id: 'general', label: 'General' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'currency', label: 'Currency' },
+  { id: 'data', label: 'Data' },
+  { id: 'about', label: 'About' }
+];
+
+export function render({ state, router, refresh, onThemeChange }) {
+  const query = router.current().query;
+  const activeId = PANELS.some((panel) => panel.id === query.panel) ? query.panel : 'general';
+
+  const panelHost = el('div', { className: 'settings-panels' });
+
+  function renderPanel(id) {
+    clear(panelHost);
+    const current = getState();
+    const node = id === 'general' ? generalPanel(current, refresh)
+      : id === 'appearance' ? appearancePanel(current, onThemeChange)
+        : id === 'currency' ? currencyPanel(current, refresh)
+          : id === 'data' ? dataPanel(current, refresh)
+            : aboutPanel();
+    append(panelHost, [node]);
+  }
+
+  const nav = el('nav', { className: 'settings-nav', attrs: { 'aria-label': 'Settings sections' } },
+    PANELS.map((panel) => el('button', {
+      type: 'button',
+      className: 'settings-nav__item',
+      text: panel.label,
+      attrs: { 'aria-current': String(panel.id === activeId) },
+      on: {
+        click: () => {
+          router.setQuery({ panel: panel.id });
+          refresh();
+        }
+      }
+    })));
+
+  renderPanel(activeId);
+
+  return el('div', { className: 'stack' }, [
+    el('header', { className: 'page-head' }, [
+      el('div', { className: 'page-head__text' }, [
+        el('p', { className: 'page-head__eyebrow', text: 'Preferences' }),
+        el('h1', { className: 'page-head__title', text: 'Settings' })
+      ])
+    ]),
+    el('div', { className: 'settings-grid' }, [nav, panelHost])
+  ]);
+}

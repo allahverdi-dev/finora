@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Finora — tests</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>
+(function () {
+  try {
+    var stored = localStorage.getItem('finora.theme');
+    var mode = (stored === 'light' || stored === 'dark') ? stored : 'system';
+    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) { /* default light */ }
+})();
+</script>
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/reset.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/utilities.css">
+<style>
+  body { padding: var(--s-8) var(--s-6) var(--s-12); }
+  .wrap { max-width: 860px; margin-inline: auto; display: grid; gap: var(--s-5); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; }
+  .totals { display: flex; gap: var(--s-4); flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .totals b { font-size: 1.5rem; }
+  .suite { border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+  .suite > h2 {
+    font-family: var(--font-mono); font-size: var(--fs-mono); letter-spacing: var(--tracking-label);
+    text-transform: uppercase; color: var(--text-3); padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--border); background: var(--surface-2);
+  }
+  .case {
+    display: flex; gap: var(--s-3); align-items: baseline;
+    padding: var(--s-2) var(--s-4); border-bottom: 1px solid var(--border); font-size: var(--fs-sm);
+  }
+  .case:last-child { border-bottom: 0; }
+  .case__mark { font-family: var(--font-mono); font-size: var(--fs-mono); flex: none; width: 4ch; }
+  .case--pass .case__mark { color: var(--pos); }
+  .case--fail { background: var(--danger-soft); }
+  .case--fail .case__mark { color: var(--danger); }
+  .case__why { color: var(--danger); font-size: var(--fs-xs); display: block; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>Finora test suite</h1>
+      <p class="text-sm text-2">
+        The same suite runs headlessly with <span class="mono">node tests/run.js</span>.
+      </p>
+    </div>
+    <p class="totals" id="totals" role="status" aria-live="polite">Running…</p>
+  </header>
+  <div id="results"></div>
+</div>
+
+<script type="module">
+import './utils.test.js';
+import './schema.test.js';
+import './domain.test.js';
+import './io.test.js';
+import { run } from './harness.js';
+
+const results = document.getElementById('results');
+const totals = document.getElementById('totals');
+const suites = new Map();
+
+function suiteNode(name) {
+  if (suites.has(name)) return suites.get(name);
+  const section = document.createElement('section');
+  section.className = 'suite';
+  const heading = document.createElement('h2');
+  heading.textContent = name;
+  section.appendChild(heading);
+  results.appendChild(section);
+  suites.set(name, section);
+  return section;
+}
+
+const summary = run((event) => {
+  if (event.type === 'suite') {
+    suiteNode(event.name);
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = `case case--${event.type}`;
+
+  const mark = document.createElement('span');
+  mark.className = 'case__mark';
+  mark.textContent = event.type === 'pass' ? 'pass' : 'FAIL';
+
+  const body = document.createElement('span');
+  body.textContent = event.name;
+
+  if (event.type === 'fail') {
+    const why = document.createElement('span');
+    why.className = 'case__why';
+    why.textContent = event.message;
+    body.appendChild(why);
+  }
+
+  row.append(mark, body);
+  suiteNode(event.suite).appendChild(row);
+});
+
+totals.textContent = '';
+const passed = document.createElement('span');
+passed.className = summary.failed ? '' : 'text-pos';
+passed.innerText = `${summary.passed} passed`;
+
+const failed = document.createElement('span');
+failed.className = summary.failed ? 'text-neg' : 'text-3';
+failed.innerText = `${summary.failed} failed`;
+
+const took = document.createElement('span');
+took.className = 'text-3';
+took.innerText = `${summary.durationMs}ms`;
+
+totals.append(passed, failed, took);
+document.title = `${summary.failed ? '✗' : '✓'} Finora tests`;
+</script>
+</body>
+</html>

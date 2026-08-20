@@ -1,0 +1,12 @@
+{
+  "name": "finora",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first personal finance dashboard. No dependencies, no build step.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.js",
+    "start": "node serve.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,142 @@
+/**
+ * Application chrome: sidebar navigation, mobile tab bar, drawer behaviour
+ * and the theme switch.
+ *
+ * Navigation links are real anchors pointing at real hashes, so they are
+ * focusable, announced as links, and work with middle-click and "open in new
+ * tab" — a set of click-handling buttons would lose all of that.
+ */
+
+import { NAV_ITEMS } from '../config.js';
+import { el, icon, clear } from '../ui.js';
+import { buildHash } from '../router.js';
+
+const DESKTOP_QUERY = '(min-width: 1025px)';
+
+export function createChrome({ onThemeChange }) {
+  const shell = document.getElementById('shell');
+  const sidebar = document.getElementById('sidebar');
+  const nav = document.getElementById('sidebar-nav');
+  const tabbar = document.getElementById('tabbar');
+  const scrim = document.getElementById('sidebar-scrim');
+  const openButton = document.getElementById('sidebar-open');
+  const closeButton = document.getElementById('sidebar-close');
+  const titleNode = document.getElementById('topbar-title');
+
+  const groups = nav.querySelectorAll('.nav-group');
+  const menuGroup = groups[0];
+  const toolsGroup = groups[1];
+
+  /* ---------- Build navigation ---------- */
+
+  const links = new Map();
+
+  for (const item of NAV_ITEMS) {
+    const link = el('a', {
+      className: 'nav-link',
+      href: buildHash(item.route),
+      attrs: { 'data-route': item.route }
+    }, [
+      icon(item.icon, { size: 18 }),
+      el('span', { text: item.label })
+    ]);
+
+    links.set(item.route, link);
+    (item.group === 'tools' ? toolsGroup : menuGroup).appendChild(el('li', {}, [link]));
+  }
+
+  /* ---------- Mobile tab bar ---------- */
+
+  const tabs = new Map();
+
+  clear(tabbar);
+  for (const item of NAV_ITEMS.filter((entry) => entry.tab)) {
+    const tab = el('a', {
+      className: 'tab',
+      href: buildHash(item.route),
+      attrs: { 'data-route': item.route }
+    }, [
+      icon(item.icon, { size: 20 }),
+      el('span', { text: item.short })
+    ]);
+    tabs.set(item.route, tab);
+    tabbar.appendChild(tab);
+  }
+
+  /* ---------- Drawer ---------- */
+
+  let drawerOpen = false;
+  let lastFocused = null;
+
+  function setDrawer(open) {
+    drawerOpen = open;
+    shell.dataset.drawer = open ? 'open' : 'closed';
+    scrim.hidden = !open;
+    openButton.setAttribute('aria-expanded', String(open));
+
+    if (open) {
+      lastFocused = document.activeElement;
+      // The drawer is modal on small screens, so focus moves into it.
+      const first = sidebar.querySelector('.nav-link');
+      if (first) first.focus();
+    } else if (lastFocused instanceof HTMLElement && document.contains(lastFocused)) {
+      lastFocused.focus();
+      lastFocused = null;
+    }
+  }
+
+  openButton.addEventListener('click', () => setDrawer(true));
+  closeButton.addEventListener('click', () => setDrawer(false));
+  scrim.addEventListener('click', () => setDrawer(false));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && drawerOpen) {
+      event.preventDefault();
+      setDrawer(false);
+    }
+  });
+
+  // Following a link inside the drawer should close it.
+  sidebar.addEventListener('click', (event) => {
+    if (event.target.closest('.nav-link') && !window.matchMedia(DESKTOP_QUERY).matches) {
+      setDrawer(false);
+    }
+  });
+
+  // Returning to desktop width must not leave the drawer state stuck.
+  window.matchMedia(DESKTOP_QUERY).addEventListener('change', (event) => {
+    if (event.matches && drawerOpen) setDrawer(false);
+  });
+
+  /* ---------- Theme switch ---------- */
+
+  const themeButtons = [...document.querySelectorAll('[data-theme-mode]')];
+  for (const themeButton of themeButtons) {
+    themeButton.addEventListener('click', () => onThemeChange(themeButton.dataset.themeMode));
+  }
+
+  function setThemeMode(mode) {
+    for (const themeButton of themeButtons) {
+      themeButton.setAttribute('aria-pressed', String(themeButton.dataset.themeMode === mode));
+    }
+  }
+
+  /* ---------- Active route ---------- */
+
+  function setActiveRoute(route) {
+    for (const [linkRoute, link] of links) {
+      if (linkRoute === route) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    for (const [tabRoute, tab] of tabs) {
+      if (tabRoute === route) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+
+    const item = NAV_ITEMS.find((entry) => entry.route === route);
+    titleNode.textContent = item ? item.label : 'Finora';
+    document.title = item && item.route !== '/' ? `${item.label} · Finora` : 'Finora';
+  }
+
+  return { setActiveRoute, setThemeMode, closeDrawer: () => setDrawer(false) };
+}

@@ -1,0 +1,46 @@
+/* Small single-purpose helpers. Kept deliberately short. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-2 { color: var(--text-2); }
+.text-3 { color: var(--text-3); }
+.text-pos { color: var(--pos); }
+.text-neg { color: var(--neg); }
+.text-sm { font-size: var(--fs-sm); }
+.text-xs { font-size: var(--fs-xs); }
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.inline { display: inline-flex; align-items: center; gap: var(--s-2); }
+
+.mt-2 { margin-top: var(--s-2); }
+.mt-4 { margin-top: var(--s-4); }
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link {
+  color: var(--brand);
+  font-weight: 550;
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+.link:hover { text-decoration: underline; }

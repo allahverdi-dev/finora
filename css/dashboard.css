@@ -1,0 +1,95 @@
+/* Overview screen. */
+
+.period-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.period-bar__label {
+  min-width: 9.5ch;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: 550;
+}
+
+.greeting { font-size: var(--fs-display); }
+
+.dash-stat__value--in  { color: var(--pos); }
+.dash-stat__value--out { color: var(--neg); }
+
+.breakdown { display: grid; gap: var(--s-4); }
+.breakdown__list { display: grid; gap: var(--s-1); }
+.breakdown__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--border);
+}
+.breakdown__item:last-child { border-bottom: 0; }
+.breakdown__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breakdown__figures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.breakdown__pct {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  color: var(--text-3);
+  min-width: 4ch;
+  text-align: right;
+}
+.breakdown__amount { font-variant-numeric: tabular-nums lining-nums; font-weight: 550; }
+
+.upcoming__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--border);
+}
+.upcoming__item:last-child { border-bottom: 0; }
+.datechip {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  line-height: 1.1;
+  padding: 2px;
+}
+.datechip__mon {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.datechip__day { font-size: var(--fs-sm); font-weight: 600; }
+.datechip--due { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); }
+
+.health { display: grid; gap: var(--s-4); }
+.health__item { display: grid; gap: var(--s-2); }
+.health__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+}
+.health__name { color: var(--text-2); }
+.health__value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.health__note { font-size: var(--fs-xs); color: var(--text-3); }
+
+.budget-mini { display: grid; gap: var(--s-4); }
+.budget-mini__item { display: grid; gap: var(--s-2); }
