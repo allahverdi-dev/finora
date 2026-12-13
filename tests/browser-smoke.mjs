@@ -19,7 +19,7 @@ try{
   await page.locator('#profile-name').fill('QA Test');
   await page.getByRole('button',{name:'Continue',exact:true}).click();
   await page.getByRole('button',{name:/Start empty/}).click();
-  await page.locator('#shell').waitFor({state:'visible'}).catch(async error=>{console.error('Onboarding diagnostics',await page.evaluate(()=>({body:document.body.innerText.slice(0,2000),shellHidden:document.querySelector('#shell')?.hidden,host:!!document.querySelector('#onboarding-host'),shellDisplay:getComputedStyle(document.querySelector('#shell')).display})),errors);throw error;});
+  await page.locator('#shell').waitFor({state:'visible'}).catch(async error=>{console.error('Onboarding diagnostics',await page.evaluate(()=>({body:document.body?.innerText.slice(0,2000)||'',url:location.href,readyState:document.readyState,shellHidden:document.querySelector('#shell')?.hidden,host:!!document.querySelector('#onboarding-host'),shellDisplay:document.querySelector('#shell')?getComputedStyle(document.querySelector('#shell')).display:null})),errors);throw error;});
   const navigate=async(route)=>{
     await page.evaluate(route=>{location.hash=route},route);
     await page.waitForFunction(route=>location.hash===route,route);

@@ -441,6 +441,7 @@ function normalizeRecurring(raw, report, context) {
       categoryId,
       accountId,
       frequency: cleanEnum(entry.frequency, FREQUENCIES, 'monthly'),
+      interval: Number.isInteger(entry.interval)&&entry.interval>=1&&entry.interval<=12?entry.interval:1,
       nextDate,
       endDate: isValidISODate(entry.endDate) ? entry.endDate : null,
       anchorDay: Number.isInteger(entry.anchorDay) && entry.anchorDay >= 1 && entry.anchorDay <= 31 ? entry.anchorDay : Number(nextDate.slice(8, 10)),

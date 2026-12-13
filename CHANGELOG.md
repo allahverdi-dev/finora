@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — financial core and planning
+- Recurring schedules with configurable cycle intervals and 90-day unrecorded-payment review.
 - Debt repayment/collection history, principal cash postings, linked interest transactions and payment reversal.
 - Schema v5 debt/receivable register, per-currency net worth and actual-amount FX transfers.
 - Account archiving, minor-unit aggregation, custom CSV mapping and date order.

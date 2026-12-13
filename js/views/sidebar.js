@@ -24,6 +24,7 @@ export function createChrome({ onThemeChange }) {
   const openButton = document.getElementById('sidebar-open');
   const closeButton = document.getElementById('sidebar-close');
   const titleNode = document.getElementById('topbar-title');
+  const searchNode = document.getElementById('global-search');
   const profileAvatar = document.querySelector('.profile__avatar');
   const profileName = document.querySelector('.profile__name');
 
@@ -160,7 +161,7 @@ export function createChrome({ onThemeChange }) {
     for(const item of NAV_ITEMS){const link=links.get(item.route),tab=tabs.get(item.route);if(link)link.querySelector('span').textContent=t(item.label);if(tab)tab.querySelector('span').textContent=t(item.short);}
     for(const [selector,key] of [['#nav-group-menu','Menu'],['#nav-group-tools','Tools'],['.profile__note','Local data only'],['#topbar-add span','Add transaction']]){const node=document.querySelector(selector);if(node)node.textContent=t(key);}
     for(const node of themeButtons)node.textContent=t({system:'System',light:'Light',dark:'Dark'}[node.dataset.themeMode]);
-    document.getElementById('global-search').placeholder=t('Search transactions');
+    if(searchNode)searchNode.placeholder=t('Search transactions');
     openButton.setAttribute('aria-label',t('Open navigation'));closeButton.setAttribute('aria-label',t('Close navigation'));
   }
   return { setActiveRoute, setThemeMode, setProfile, setLanguage, closeDrawer: () => setDrawer(false) };

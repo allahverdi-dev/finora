@@ -387,6 +387,8 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     })
   });
 
+  const intervalControl=field({id:'rec-interval',label:'Every N intervals',hint:'1 is the normal schedule; 2 means every two weeks/months/etc.',input:el('input',{className:'input',type:'number',min:'1',max:'12',step:'1',value:String(item?.interval||1)})});
+
   const nextDateControl = field({
     id: 'rec-next',
     label: 'Next date',
@@ -428,6 +430,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     title: titleControl,
     amount: amountControl,
     frequency: frequencyControl,
+    interval: intervalControl,
     nextDate: nextDateControl,
     endDate: endDateControl,
     categoryId: categoryControl,
@@ -441,6 +444,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     ]),
     titleControl.field,
     el('div', { className: 'field-row' }, [amountControl.field, frequencyControl.field]),
+    intervalControl.field,
     el('div', { className: 'field-row' }, [nextDateControl.field, endDateControl.field]),
     categoryControl.field,
     accountControl.field
@@ -454,6 +458,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
       amount: amountControl.input.value,
       type,
       frequency: frequencyControl.input.value,
+      interval: Number(intervalControl.input.value),
       nextDate: nextDateControl.input.value,
       endDate: endDateControl.input.value,
       categoryId: categorySelect.value,
