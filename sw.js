@@ -1,5 +1,5 @@
 /* Versioned same-origin application shell only. No personal data. */
-const CACHE = 'finora-shell-v1.1-draft3';
+const CACHE = 'finora-shell-v1.1-draft4';
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest",
@@ -42,6 +42,7 @@ const SHELL = [
   "./js/ui.js",
   "./js/utils.js",
   "./js/views/accounts.js",
+  "./js/views/debts.js",
   "./js/views/analytics.js",
   "./js/views/budgets.js",
   "./js/views/dashboard.js",

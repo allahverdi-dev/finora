@@ -61,7 +61,8 @@ function v2ToV3(state) {
 const STEPS = {
   1: v1ToV2,
   2: v2ToV3,
-  3: (state) => ({ ...state, transfers: Array.isArray(state.transfers) ? state.transfers : [] })
+  3: (state) => ({ ...state, transfers: Array.isArray(state.transfers) ? state.transfers : [] }),
+  4: (state) => ({ ...state, debts: Array.isArray(state.debts) ? state.debts : [] })
 };
 
 /**

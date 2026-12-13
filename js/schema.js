@@ -54,6 +54,7 @@ export function createEmptyState() {
     schemaVersion: SCHEMA_VERSION,
     transactions: [],
     transfers: [],
+    debts: [],
     categories: deepClone(DEFAULT_CATEGORIES),
     accounts: deepClone(DEFAULT_ACCOUNTS),
     budgets: [],
@@ -465,17 +466,38 @@ function normalizeTransfers(raw, report, accounts) {
     const from = index.get(entry.fromAccountId);
     const to = index.get(entry.toAccountId);
     const amount = cleanStrictPositiveAmount(entry.amount);
-    if (!from || !to || from.id === to.id || from.currency !== to.currency ||
+    const received = from?.currency === to?.currency ? amount : cleanStrictPositiveAmount(entry.receivedAmount);
+    if (!from || !to || from.id === to.id || received === null ||
         amount === null || !isValidISODate(entry.date)) { dropped++; continue; }
     let id = cleanId(entry.id, 'trf');
     if (seen.has(id)) id = uid('trf');
     seen.add(id);
     transfers.push({ id, fromAccountId: from.id, toAccountId: to.id, currency: from.currency,
-      amount, date: entry.date, notes: cleanString(entry.notes, { max: MAX_NOTES }),
+      amount, receivedAmount: received, toCurrency: to.currency, date: entry.date, notes: cleanString(entry.notes, { max: MAX_NOTES }),
       createdAt: cleanTimestamp(entry.createdAt) });
   }
   note(report, 'dropped', 'Transfers with invalid amounts, dates or account references were removed.', dropped);
   return transfers;
+}
+
+function normalizeDebts(raw, report) {
+  const seen = new Set(), rows = [];
+  let dropped = 0;
+  for (const entry of toArray(raw)) {
+    if (!isPlainObject(entry)) { dropped++; continue; }
+    const original = cleanStrictPositiveAmount(entry.original);
+    const currency = cleanCurrency(entry.currency, null);
+    if (original === null || !currency || !['owed','receivable'].includes(entry.kind)) { dropped++; continue; }
+    const remaining = cleanSignedAmount(entry.remaining, original);
+    if (remaining < 0 || remaining > original) { dropped++; continue; }
+    let id = cleanId(entry.id,'debt');
+    if(seen.has(id)) id=uid('debt');
+    seen.add(id);
+    rows.push({id, title:cleanString(entry.title,{max:120,fallback:'Debt'}),kind:entry.kind,currency,original,remaining,
+      dueDate:isValidISODate(entry.dueDate)?entry.dueDate:null,notes:cleanString(entry.notes,{max:MAX_NOTES}),createdAt:cleanTimestamp(entry.createdAt)});
+  }
+  note(report,'dropped','Invalid debt records were removed.',dropped);
+  return rows;
 }
 
 function normalizeGoals(raw, report) {
@@ -610,12 +632,13 @@ export function normalizeState(raw) {
 
   const transactions = normalizeTransactions(migrated.transactions, report, context);
   const transfers = normalizeTransfers(migrated.transfers, report, accounts);
+  const debts = normalizeDebts(migrated.debts, report);
   const recurringItems = normalizeRecurring(migrated.recurringItems, report, context);
   const budgets = normalizeBudgets(migrated.budgets, report, categories);
   const goals = normalizeGoals(migrated.goals, report);
 
   const hasData = Boolean(
-    transactions.length || transfers.length || budgets.length || recurringItems.length || goals.length
+    transactions.length || transfers.length || debts.length || budgets.length || recurringItems.length || goals.length
   );
   const preferences = normalizePreferences(migrated.preferences, accounts, hasData, report);
 
@@ -630,6 +653,7 @@ export function normalizeState(raw) {
     schemaVersion: SCHEMA_VERSION,
     transactions,
     transfers,
+    debts,
     categories,
     accounts,
     budgets,

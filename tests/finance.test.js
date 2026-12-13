@@ -1,7 +1,7 @@
 import { describe,test,expect } from './harness.js';
 import { createEmptyState, normalizeState } from '../js/schema.js';
 import { replaceState,getState } from '../js/store.js';
-import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund } from '../js/finance.js';
+import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund, saveDebt, netWorthByCurrency } from '../js/finance.js';
 import { rolloverBudgets } from '../js/budgets.js';
 import { accountBalance } from '../js/accounts.js';
 import { totalsFor } from '../js/transactions.js';
@@ -26,7 +26,7 @@ describe('financial core upgrade',()=>{
     deleteTransfer(result.value.id);
     expect(accountBalance(getState(),'a')).toBe(500);
   });
-  test('same-account and different-currency transfers are rejected',()=>{
+  test('same-account and FX transfers without a received amount are rejected',()=>{
     const s=state();
     expect(validateTransfer({fromAccountId:'a',toAccountId:'a',amount:10,date:'2026-01-01'},s).ok).toBe(false);
     s.accounts[1].currency='USD';
@@ -77,5 +77,21 @@ describe('planning calculations',()=>{
     expect(rolloverBudgets('2026-01','2026-02')).toBe(1);
     expect(getState().budgets.find(b=>b.month==='2026-02').limit).toBe(200);
     expect(rolloverBudgets('2026-01','2026-02')).toBe(0);
+  });
+});
+
+describe('FX and debt records',()=>{
+  test('actual received amount changes the destination balance without invented rates',()=>{
+    const s=state();s.accounts[1].currency='USD';replaceState(s);
+    expect(addTransfer({fromAccountId:'a',toAccountId:'b',amount:170,receivedAmount:100,date:'2026-01-01'}).ok).toBe(true);
+    expect(accountBalance(getState(),'a')).toBe(330);expect(accountBalance(getState(),'b')).toBe(100);
+    expect(readBackup(JSON.stringify(buildBackup(getState()))).state.transfers[0].receivedAmount).toBe(100);
+  });
+  test('net worth subtracts outstanding debt and preserves currency buckets',()=>{
+    replaceState(state());
+    expect(saveDebt({title:'Loan',kind:'owed',currency:'AZN',original:200,remaining:100}).ok).toBe(true);
+    expect(saveDebt({title:'Receivable',kind:'receivable',currency:'AZN',original:50,remaining:50}).ok).toBe(true);
+    expect(netWorthByCurrency(getState(),'2026-01-01').find(r=>r.currency==='AZN').net).toBe(450);
+    expect(readBackup(JSON.stringify(buildBackup(getState()))).state.debts).toHaveLength(2);
   });
 });

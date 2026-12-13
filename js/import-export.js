@@ -453,7 +453,7 @@ export function readBackup(text) {
   const { state, report } = normalizeImportedBackup(payload);
 
   const isEmpty = !state.transactions.length && !state.budgets.length
-    && !state.goals.length && !state.recurringItems.length && !(state.transfers || []).length;
+    && !state.goals.length && !state.recurringItems.length && !(state.transfers || []).length && !(state.debts || []).length;
   if (isEmpty && report.dropped > 0) {
     return { ok: false, error: 'Nothing in that file could be read as Finora data.' };
   }

@@ -7,7 +7,7 @@ export const APP_NAME = 'Finora';
 export const TAGLINE = 'Understand where your money goes. Plan what comes next.';
 
 /** Bump when the persisted shape changes; add a matching step in js/migrations.js. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const STORAGE_KEY = 'finora.state';
 export const THEME_MIRROR_KEY = 'finora.theme';
@@ -60,7 +60,7 @@ export const BUDGET_WARN_AT = 0.8;
 /** Window used by "upcoming payments", in days. */
 export const UPCOMING_WINDOW_DAYS = 30;
 
-export const ROUTES = ['/', '/transactions', '/budgets', '/recurring', '/goals', '/analytics', '/accounts', '/planning', '/settings'];
+export const ROUTES = ['/', '/transactions', '/budgets', '/recurring', '/goals', '/analytics', '/accounts', '/planning', '/debts', '/settings'];
 
 export const NAV_ITEMS = [
   { route: '/',             label: 'Overview',     short: 'Overview', icon: 'grid',      group: 'menu', tab: true },
@@ -71,6 +71,7 @@ export const NAV_ITEMS = [
   { route: '/analytics',    label: 'Analytics',    short: 'Insights', icon: 'chart',     group: 'menu', tab: false },
   { route: '/accounts', label: 'Accounts', short: 'Accounts', icon: 'wallet', group: 'tools', tab: false },
   { route: '/planning', label: 'Planning', short: 'Planning', icon: 'chart', group: 'tools', tab: false },
+  { route: '/debts', label: 'Debts & net worth', short: 'Debts', icon: 'wallet', group: 'tools', tab: false },
   { route: '/settings',     label: 'Settings',     short: 'Settings', icon: 'settings',  group: 'tools', tab: true }
 ];
 

@@ -21,10 +21,11 @@ export function validateTransfer(input, state) {
   const to = state.accounts.find(a => a.id === input.toAccountId);
   const value = amount(input.amount);
   if (!from || !to || from.id === to.id) return { ok: false, error: 'Choose two different accounts.' };
-  if (from.currency !== to.currency) return { ok: false, error: 'Only same-currency transfers are supported.' };
+  const received = from.currency === to.currency ? value : amount(input.receivedAmount);
+  if (received === null) return { ok:false,error:'Enter the actual amount received in the destination currency.' };
   if (value === null || !isValidISODate(input.date)) return { ok: false, error: 'Enter a positive amount and valid date.' };
   return { ok: true, value: { fromAccountId: from.id, toAccountId: to.id, currency: from.currency,
-    amount: value, date: input.date, notes: label(input.notes, 500) } };
+    amount: value, receivedAmount: received, toCurrency: to.currency, date: input.date, notes: label(input.notes, 500) } };
 }
 export function saveTransfer(input, id = null) {
   const state = getState();
@@ -98,7 +99,8 @@ export function forecast(state, { currency = state.preferences.currency, from = 
   const future = upcomingPayments(state, horizon, from).filter(row => !row.paid && row.item.currency === currency);
   const posted = state.transactions.filter(t => t.currency === currency && t.date > from && t.date <= end &&
     state.accounts.some(a => a.id === t.accountId && a.currency === currency));
-  const events = [...future.map(row => ({ date: row.date, title: row.item.title,
+  const fx = (state.transfers || []).filter(t=>t.date>from&&t.date<=end&&t.currency!==(t.toCurrency||t.currency));
+  const events = [...fx.flatMap(t=>[...(t.currency===currency?[{date:t.date,title:'Currency transfer out',amount:-t.amount,source:'Recorded'}]:[]),...((t.toCurrency||t.currency)===currency?[{date:t.date,title:'Currency transfer in',amount:t.receivedAmount,source:'Recorded'}]:[])]), ...future.map(row => ({ date: row.date, title: row.item.title,
     amount: row.item.type === 'income' ? row.item.amount : -row.item.amount, source: 'Scheduled' })),
     ...posted.map(t => ({ date: t.date, title: t.title, amount: t.type === 'income' ? t.amount : -t.amount, source: 'Recorded' }))];
   const adjustment = Number.isFinite(extraMonthly) ? roundMoney(extraMonthly) : 0;
@@ -141,4 +143,24 @@ export function emergencyFund(monthlyExpenses, months, saved) {
       !Number.isInteger(months) || months < 1 || months > 24 || saved < 0 || saved > 1e12) return null;
   const target = roundMoney(monthlyExpenses * months);
   return { target, remaining: Math.max(0, roundMoney(target - saved)), monthsCovered: monthlyExpenses > 0 ? saved/monthlyExpenses : null };
+}
+
+/** Debt records are separate from the cash ledger. Do not duplicate a card balance here. */
+export function saveDebt(input,id=null) {
+  const state=getState(),old=(state.debts||[]).find(d=>d.id===id);
+  const title=label(input.title,120),original=amount(input.original),remaining=amount(input.remaining,true);
+  if(!title||!['owed','receivable'].includes(input.kind)||!Object.hasOwn(CURRENCIES,input.currency)||original===null||remaining===null||remaining<0||remaining>original|| (input.dueDate&&!isValidISODate(input.dueDate))) return {ok:false,error:'Enter valid debt details; outstanding balance must be between zero and original amount.'};
+  if(id&&!old)return {ok:false,error:'Debt not found.'};
+  const value={id:old?.id||uid('debt'),title,kind:input.kind,currency:input.currency,original,remaining,dueDate:input.dueDate||null,notes:label(input.notes,500),createdAt:old?.createdAt||new Date().toISOString()};
+  commit(s=>({...s,debts:old?s.debts.map(d=>d.id===id?value:d):[...(s.debts||[]),value]}));
+  return {ok:true,value};
+}
+export function deleteDebt(id){commit(s=>({...s,debts:(s.debts||[]).filter(d=>d.id!==id)}));return {ok:true};}
+export function netWorthByCurrency(state,until=todayISO()){
+  const buckets=new Map();
+  const get=c=>{if(!buckets.has(c))buckets.set(c,{currency:c,accountBalance:0,owed:0,receivable:0,net:0});return buckets.get(c)};
+  for(const [currency,b] of balancesByCurrency(state,until))get(currency).accountBalance=b.total;
+  for(const d of state.debts||[]){const row=get(d.currency);row[d.kind]=roundMoney(row[d.kind]+d.remaining);}
+  for(const row of buckets.values())row.net=roundMoney(row.accountBalance+row.receivable-row.owed);
+  return [...buckets.values()];
 }

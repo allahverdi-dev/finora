@@ -36,10 +36,11 @@ function transferForm(state, transfer = null) {
   const from = choice('From account', options, transfer?.fromAccountId);
   const to = choice('To account', options, transfer?.toAccountId || options[1]?.value);
   const value = input('Amount', { type: 'number', min: '0.01', step: '0.01', required: true, value: transfer?.amount ?? '' });
+  const received = input('Amount received (different currency only)', { type:'number', min:'0.01', step:'0.01', value:transfer?.receivedAmount ?? '' });
   const date = input('Date', { type: 'date', required: true, value: transfer?.date || todayISO() });
   const notes = input('Notes', { maxLength: 500, value: transfer?.notes || '' });
-  return submitForm([from,to,value,date,notes], 'Save transfer', () => saveTransfer({
-    fromAccountId:from.control.value,toAccountId:to.control.value,amount:value.control.value,date:date.control.value,notes:notes.control.value
+  return submitForm([from,to,value,received,date,notes], 'Save transfer', () => saveTransfer({
+    fromAccountId:from.control.value,toAccountId:to.control.value,amount:value.control.value,receivedAmount:received.control.value,date:date.control.value,notes:notes.control.value
   },transfer?.id));
 }
 function categoryForm(category=null) {
@@ -74,7 +75,7 @@ export function render({ state }) {
       el('div',{className:'finance-entry'},[
         el('div',{},[el('strong',{text:(names.get(t.fromAccountId)||'Unknown')+' → '+(names.get(t.toAccountId)||'Unknown')}),
           el('p',{className:'text-sm text-2',text:t.date+(t.notes?' · '+t.notes:'')})]),
-        el('span',{className:'num',text:formatMoney(t.amount,t.currency)}),
+        el('span',{className:'num',text:formatMoney(t.amount,t.currency)+(t.toCurrency&&t.toCurrency!==t.currency?' → '+formatMoney(t.receivedAmount,t.toCurrency):'')}),
         del('Delete transfer?', 'Both account balances will be recalculated.',()=>deleteTransfer(t.id))
       ]),details('Edit transfer',transferForm(state,t))
     ])):el('p',{className:'text-sm text-2',text:'No transfers yet.'})}),

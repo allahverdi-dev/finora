@@ -21,6 +21,7 @@ import * as budgetsView from './views/budgets.js';
 import * as recurringView from './views/recurring.js';
 import * as goalsView from './views/goals.js';
 import * as analyticsView from './views/analytics.js';
+import * as debtsView from './views/debts.js';
 import * as accountsView from './views/accounts.js';
 import * as planningView from './views/planning.js';
 import * as settingsView from './views/settings.js';
@@ -34,6 +35,7 @@ const VIEWS = {
   '/goals': goalsView,
   '/analytics': analyticsView,
   '/accounts': accountsView,
+  '/debts': debtsView,
   '/planning': planningView,
   '/settings': settingsView
 };
