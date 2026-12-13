@@ -8,7 +8,7 @@
 
 import { commit } from '../store.js';
 import { el, icon, card, button, iconButton, emptyState, progressBar, toast, confirmDialog, notice } from '../ui.js';
-import { evaluateMonth, monthSummary, deleteBudget, restoreBudget, copyBudgets, budgetsForMonth } from '../budgets.js';
+import { evaluateMonth, monthSummary, deleteBudget, restoreBudget, copyBudgets, budgetsForMonth, rolloverBudgets } from '../budgets.js';
 import { openBudgetForm } from '../forms.js';
 import { buildHash } from '../router.js';
 import {
@@ -140,6 +140,10 @@ export function render({ state, refresh }) {
     ]),
     el('div', { className: 'page-head__actions' }, [
       periodSelector(state, refresh),
+      previousCount ? button('Roll over unused funds', { variant:'secondary', onClick:async()=>{
+        if(!await confirmDialog({title:'Roll over unused funds?',message:'For categories without a budget this month, copy the previous limit plus any positive unused amount. Existing budgets are not changed.',confirmLabel:'Roll over'}))return;
+        const count=rolloverBudgets(previousMonth,key);refresh();toast(`Created ${count} budgets with rollover.`);
+      }}) : null,
       button('New budget', {
         variant: 'primary',
         iconName: 'plus',

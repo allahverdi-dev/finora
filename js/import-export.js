@@ -161,7 +161,7 @@ export function mapHeaders(headerRow) {
  * Ambiguous day/month pairs are read as day-first, matching the majority of
  * non-US bank exports; unambiguous ones (13+) resolve themselves.
  */
-export function parseImportDate(value) {
+export function parseImportDate(value, dateOrder = 'day-first') {
   const text = typeof value === 'string' ? value.trim() : '';
   if (!text) return null;
   if (isValidISODate(text)) return text;
@@ -181,7 +181,7 @@ export function parseImportDate(value) {
 
   // A value above 12 in the first slot can only be a day; above 12 in the
   // second slot means the file is month-first.
-  if (day <= 12 && month > 12) { const swap = day; day = month; month = swap; }
+  if (day <= 12 && (month > 12 || (month <= 12 && dateOrder === 'month-first'))) { const swap = day; day = month; month = swap; }
 
   if (year.length === 2) year = String(2000 + Number(year));
 
@@ -229,7 +229,7 @@ function keyForDuplicate(date, amount, title) {
  *   unmatchedCategories: string[]
  * }}
  */
-export function buildImportPreview(text, { state = getState(), maxRows = 5000 } = {}) {
+export function buildImportPreview(text, { state = getState(), maxRows = 5000, columnMapping = null, dateOrder = 'day-first' } = {}) {
   const table = parseCSV(text);
 
   if (!table.length) {
@@ -237,7 +237,11 @@ export function buildImportPreview(text, { state = getState(), maxRows = 5000 } 
   }
 
   const [headerRow, ...bodyRows] = table;
-  const { mapping, missing, unknown } = mapHeaders(headerRow);
+  const auto = mapHeaders(headerRow);
+  const mapping = columnMapping === null ? auto.mapping : Object.fromEntries(Object.entries(columnMapping).filter(([key,index])=>Object.hasOwn(HEADER_ALIASES,key)&&Number.isInteger(index)&&index>=0&&index<headerRow.length));
+  const missing = REQUIRED_COLUMNS.filter(field=>mapping[field]===undefined);
+  const unknown = headerRow.filter((header,index)=>!Object.values(mapping).includes(index));
+  if (new Set(Object.values(mapping)).size !== Object.keys(mapping).length) return {ok:false,error:'Each CSV column may be mapped only once.',headers:headerRow,rows:[]};
 
   if (missing.length) {
     return {
@@ -284,7 +288,7 @@ export function buildImportPreview(text, { state = getState(), maxRows = 5000 } 
 
     const reasons = [];
 
-    const date = parseImportDate(cell(raw, 'date'));
+    const date = parseImportDate(cell(raw, 'date'), dateOrder);
     if (!date) reasons.push('unreadable date');
 
     const title = cell(raw, 'title').slice(0, 120);
@@ -400,19 +404,25 @@ export function previewToTransactions(preview, { skipDuplicates = true } = {}) {
 
 export const CSV_COLUMNS = ['Date', 'Title', 'Type', 'Amount', 'Currency', 'Category', 'Account', 'Notes'];
 
+// Spreadsheet applications may execute user-controlled text as formulas.
+export function spreadsheetSafeText(value) {
+  const text = String(value ?? '');
+  return /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(text) ? "'" + text : text;
+}
+
 export function transactionsToCSV(state, transactions = state.transactions) {
   const rows = [CSV_COLUMNS];
   for (const tx of transactions) {
     rows.push([
       tx.date,
-      tx.title,
+      spreadsheetSafeText(tx.title),
       tx.type,
       // Signed so the file round-trips even without the Type column.
       (tx.type === 'expense' ? -tx.amount : tx.amount).toFixed(2),
       tx.currency,
-      getCategory(state, tx.categoryId).name,
-      getAccount(state, tx.accountId).name,
-      tx.notes || ''
+      spreadsheetSafeText(getCategory(state, tx.categoryId).name),
+      spreadsheetSafeText(getAccount(state, tx.accountId).name),
+      spreadsheetSafeText(tx.notes || '')
     ]);
   }
   return toCSV(rows);
@@ -447,7 +457,7 @@ export function readBackup(text) {
   const { state, report } = normalizeImportedBackup(payload);
 
   const isEmpty = !state.transactions.length && !state.budgets.length
-    && !state.goals.length && !state.recurringItems.length;
+    && !state.goals.length && !state.recurringItems.length && !(state.transfers || []).length && !(state.debts || []).length;
   if (isEmpty && report.dropped > 0) {
     return { ok: false, error: 'Nothing in that file could be read as Finora data.' };
   }

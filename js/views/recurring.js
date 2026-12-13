@@ -11,7 +11,7 @@ import {
   monthlyEquivalent,
   effectiveNextDate,
   monthlyTotals,
-  upcomingPayments,
+  upcomingPayments, overduePayments,
   frequencyLabel,
   setActive,
   deleteRecurring,
@@ -29,8 +29,9 @@ import { UPCOMING_WINDOW_DAYS } from '../config.js';
 
 function recurringRow(state, item, refresh) {
   const category = getCategory(state, item.categoryId);
-  const perMonth = monthlyEquivalent(item.amount, item.frequency);
-  const showEquivalent = item.frequency !== 'monthly';
+  const perMonth = monthlyEquivalent(item.amount, item.frequency, item.interval);
+  const next = effectiveNextDate(item);
+  const showEquivalent = item.frequency !== 'monthly'||(item.interval||1)>1;
 
   const toggle = el('button', {
     type: 'button',
@@ -62,10 +63,10 @@ function recurringRow(state, item, refresh) {
       el('span', { className: 'rec-row__meta' }, [
         el('span', { text: category.name }),
         el('span', { className: 'dot', text: '·' }),
-        el('span', { text: frequencyLabel(item.frequency) }),
+        el('span', { text: frequencyLabel(item.frequency,item.interval) }),
         el('span', { className: 'dot', text: '·' }),
         el('span', {
-          text: item.active ? `Next ${formatDate(effectiveNextDate(item), { withYear: true })}` : 'Paused'
+          text: item.active ? (next ? `Next ${formatDate(next, { withYear: true })}` : 'Ended') : 'Paused'
         })
       ])
     ]),
@@ -121,16 +122,17 @@ function sectionCard(title, items, state, refresh, { emptyText }) {
    Upcoming
    ============================================================ */
 
-function upcomingCard(state, refresh) {
-  const rows = upcomingPayments(state);
+function upcomingCard(state, refresh, overdue=false) {
+  const rows = overdue ? overduePayments(state) : upcomingPayments(state);
+  const title=overdue?'Unrecorded payments · last 90 days':`Next ${UPCOMING_WINDOW_DAYS} days`;
 
   if (!rows.length) {
     return card({
-      title: `Next ${UPCOMING_WINDOW_DAYS} days`,
+      title,
       body: emptyState({
         iconName: 'calendar',
-        title: 'Nothing scheduled',
-        text: 'Active recurring items due in the next month will be listed here.'
+        title: overdue?'No unrecorded payments':'Nothing scheduled',
+        text: overdue?'No unrecorded active schedule occurrences in the last 90 days.':'Active recurring items due in the next month will be listed here.'
       })
     });
   }
@@ -170,7 +172,7 @@ function upcomingCard(state, refresh) {
         ])
   ])));
 
-  return card({ title: `Next ${UPCOMING_WINDOW_DAYS} days`, body: list, flush: true });
+  return card({ title, body: list, flush: true });
 }
 
 /* ============================================================
@@ -241,7 +243,7 @@ export function render({ state, refresh }) {
               text: formatMoney(
                 subscriptions
                   .filter((item) => item.active && item.currency === currency)
-                  .reduce((total, item) => total + monthlyEquivalent(item.amount, item.frequency), 0),
+                  .reduce((total, item) => total + monthlyEquivalent(item.amount, item.frequency, item.interval), 0),
                 currency
               )
             })
@@ -277,7 +279,8 @@ export function render({ state, refresh }) {
       ]),
       el('div', { className: 'stack' }, [
         summaryPanel,
-        upcomingCard(state, refresh)
+        upcomingCard(state, refresh),
+        upcomingCard(state, refresh,true)
       ])
     ])
   ]);

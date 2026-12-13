@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /**
  * Transactions ledger.
  *
@@ -16,7 +17,7 @@ import {
   sortTransactions,
   totalsFor,
   groupByDate,
-  deleteTransaction,
+  deleteTransaction, isDebtInterest,
   restoreTransaction,
   EMPTY_FILTERS
 } from '../transactions.js';
@@ -87,6 +88,7 @@ function activeFilterCount(filters) {
    ============================================================ */
 
 function rowActions(state, tx, refresh) {
+  if(isDebtInterest(state,tx.id))return el('span',{className:'text-xs',text:'Linked debt payment'});
   return el('span', { className: 'tx-actions' }, [
     iconButton('edit', `Edit ${tx.title}`, () => {
       openTransactionForm({ transaction: tx, onSaved: refresh });
@@ -146,7 +148,7 @@ function buildTable(state, rows, { sort, direction }, onSort, refresh) {
     el('tr', {}, [
       sortableHeader('Description', 'title', sort, direction, onSort),
       sortableHeader('Category', 'category', sort, direction, onSort),
-      el('th', { attrs: { scope: 'col' }, text: 'Account' }),
+      el('th', { attrs: { scope: 'col' }, text: t('Account') }),
       sortableHeader('Date', 'date', sort, direction, onSort),
       sortableHeader('Amount', 'amount', sort, direction, onSort, { alignRight: true }),
       el('th', { className: 'col-actions', attrs: { scope: 'col' } }, [
@@ -171,7 +173,7 @@ function buildTable(state, rows, { sort, direction }, onSort, refresh) {
             el('span', { className: 'tx-title-cell__name', text: tx.title, attrs: { title: tx.title } }),
             tx.notes ? el('span', { className: 'tx-title-cell__note', text: tx.notes }) : null,
             tx.recurringId
-              ? el('span', { className: 'chip chip--muted' }, [icon('repeat', { size: 10 }), el('span', { text: 'Recurring' })])
+              ? el('span', { className: 'chip chip--muted' }, [icon('repeat', { size: 10 }), el('span', { text: t('Recurring') })])
               : null
           ])
         ])
@@ -229,7 +231,7 @@ function buildMobileList(state, rows, refresh) {
           attrs: { 'aria-label': `${tx.title}, ${formatMoney(tx.amount, tx.currency)}, ${category.name}. Open details.` },
           on: {
             click: () => openTransactionDetails(tx, {
-              onEdit: () => openTransactionForm({ transaction: tx, onSaved: refresh })
+              onEdit: isDebtInterest(state,tx.id)?null:() => openTransactionForm({ transaction: tx, onSaved: refresh })
             })
           }
         }, [
@@ -243,7 +245,7 @@ function buildMobileList(state, rows, refresh) {
             el('span', { className: 'row__meta' }, [
               el('span', { text: category.name }),
               tx.recurringId ? el('span', { className: 'dot', text: '·' }) : null,
-              tx.recurringId ? el('span', { text: 'Recurring' }) : null
+              tx.recurringId ? el('span', { text: t('Recurring') }) : null
             ])
           ]),
           el('span', { className: 'row__end' }, [
@@ -370,9 +372,9 @@ export function render({ state, router, refresh, isMobile }) {
     const dialog = openDialog({
       title: 'Filter transactions',
       body: el('div', { className: 'stack' }, [
-        el('label', { className: 'field__label', text: 'Type' }), sheetControls.type,
-        el('label', { className: 'field__label', text: 'Category' }), sheetControls.category,
-        el('label', { className: 'field__label', text: 'Account' }), sheetControls.account,
+        el('label', { className: 'field__label', text: t('Type') }), sheetControls.type,
+        el('label', { className: 'field__label', text: t('Category') }), sheetControls.category,
+        el('label', { className: 'field__label', text: t('Account') }), sheetControls.account,
         el('label', { className: 'field__label', text: 'Source' }), sheetControls.recurring,
         el('label', { className: 'field__label', text: 'From' }), sheetControls.from,
         el('label', { className: 'field__label', text: 'To' }), sheetControls.to
@@ -453,8 +455,8 @@ export function render({ state, router, refresh, isMobile }) {
   return el('div', { className: 'stack' }, [
     el('header', { className: 'page-head' }, [
       el('div', { className: 'page-head__text' }, [
-        el('p', { className: 'page-head__eyebrow', text: 'Ledger' }),
-        el('h1', { className: 'page-head__title', text: 'Transactions' })
+        el('p', { className: 'page-head__eyebrow', text: t('Ledger') }),
+        el('h1', { className: 'page-head__title', text: t('Transactions') })
       ]),
       el('div', { className: 'page-head__actions' }, [
         button('Export CSV', {

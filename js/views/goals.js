@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /**
  * Savings goals.
  *
@@ -102,7 +103,7 @@ export function render({ state, refresh }) {
   const header = el('header', { className: 'page-head' }, [
     el('div', { className: 'page-head__text' }, [
       el('p', { className: 'page-head__eyebrow', text: 'Saving' }),
-      el('h1', { className: 'page-head__title', text: 'Goals' }),
+      el('h1', { className: 'page-head__title', text: t('Goals') }),
       el('p', {
         className: 'page-head__sub',
         text: 'What you are saving towards, how far along you are, and what it takes each month to get there.'

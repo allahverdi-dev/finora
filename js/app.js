@@ -8,12 +8,14 @@
  */
 
 import { initStore, getState, getStatus, commit, subscribe, getWriteError } from './store.js';
+import { setLanguage, t } from './i18n.js';
 import { mirrorTheme } from './storage.js';
 import { createRouter, buildHash } from './router.js';
 import { createChrome } from './views/sidebar.js';
 import { el, render, notice, toast, announce, button, clear, append } from './ui.js';
 import { THEME_MIRROR_KEY } from './config.js';
-import { debounce } from './utils.js';
+import { debounce, todayISO, daysBetween } from './utils.js';
+import { upcomingPayments } from './recurring.js';
 
 import * as dashboardView from './views/dashboard.js';
 import * as transactionsView from './views/transactions.js';
@@ -21,6 +23,9 @@ import * as budgetsView from './views/budgets.js';
 import * as recurringView from './views/recurring.js';
 import * as goalsView from './views/goals.js';
 import * as analyticsView from './views/analytics.js';
+import * as debtsView from './views/debts.js';
+import * as accountsView from './views/accounts.js';
+import * as planningView from './views/planning.js';
 import * as settingsView from './views/settings.js';
 import * as onboardingView from './views/onboarding.js';
 
@@ -31,6 +36,9 @@ const VIEWS = {
   '/recurring': recurringView,
   '/goals': goalsView,
   '/analytics': analyticsView,
+  '/accounts': accountsView,
+  '/debts': debtsView,
+  '/planning': planningView,
   '/settings': settingsView
 };
 
@@ -58,6 +66,7 @@ async function boot() {
   const main = document.getElementById('main');
 
   await initStore();
+  setLanguage(getState().preferences.language);
 
   let chrome = null;
   const isMobile = () => window.matchMedia(MOBILE_QUERY).matches;
@@ -141,6 +150,7 @@ async function boot() {
   let renderScheduled = false;
 
   function renderRoute({ focusMain = false } = {}) {
+    setLanguage(getState().preferences.language);
     const route = currentRoute;
     const view = VIEWS[route] || VIEWS['/'];
 
@@ -169,6 +179,7 @@ async function boot() {
     }
 
     if (chrome) {
+      chrome.setLanguage();
       chrome.setActiveRoute(route);
       chrome.setProfile(getState().preferences.displayName);
     }
@@ -230,6 +241,13 @@ async function boot() {
       ));
     }
 
+    if (currentRoute === '/' && getState().preferences.reminders) {
+      const state=getState(),today=todayISO();
+      const due=upcomingPayments(state,7,today).filter(row=>!row.paid);
+      if(due.length)messages.push(notice(due.length+' scheduled payments or receipts in the next 7 days.',{variant:'info',title:'Payment reminder'}));
+      if(!state.preferences.lastBackupDate||daysBetween(state.preferences.lastBackupDate,today)>=30)
+        messages.push(notice('Export a backup from Settings → Data. Browser storage is not a backup.',{variant:'info',title:'Backup reminder'}));
+    }
     if (!messages.length) return null;
     return el('div', { className: 'stack mt-2', style: { marginBottom: 'var(--s-5)' } }, messages);
   }

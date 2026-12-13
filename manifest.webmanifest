@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Finora — Personal Finance",
+  "short_name": "Finora",
+  "description": "Private, local-first personal finance manager",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ec",
+  "theme_color": "#14624f",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

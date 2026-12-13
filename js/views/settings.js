@@ -10,6 +10,8 @@ import { commit, getState, getStatus, replaceState, clearAll, flush } from '../s
 import {
   el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append, field
 } from '../ui.js';
+import { LANGUAGES, t } from '../i18n.js';
+import { encryptBackup, decryptBackup } from '../crypto-backup.js';
 import { buildDemoState } from '../demo.js';
 import { validateDisplayName } from '../profile.js';
 import {
@@ -21,11 +23,11 @@ import {
   downloadFile,
   exportFilename,
   readFileAsText,
-  CSV_COLUMNS
+  CSV_COLUMNS, parseCSV, mapHeaders
 } from '../import-export.js';
 import { addTransactions } from '../transactions.js';
 import { CURRENCIES, CURRENCY_CODES } from '../config.js';
-import { formatMoney, formatNumber } from '../utils.js';
+import { formatMoney, formatNumber, todayISO } from '../utils.js';
 
 /* ============================================================
    Building blocks
@@ -165,27 +167,37 @@ function pickFile(accept) {
 
 async function handleCsvFile(file, refresh) {
   try {
-    const text = await readFileAsText(file);
-    const preview = buildImportPreview(text);
-
-    if (!preview.ok) {
-      const errorDialog = openDialog({
-        title: 'That CSV could not be read',
-        body: [
-          notice(preview.error, { variant: 'danger', iconName: 'alert' }),
-          el('p', { className: 'text-sm text-2', text: 'Finora expects a header row with at least these columns:' }),
-          el('p', { className: 'mono', text: 'Date, Title, Amount' }),
-          el('p', { className: 'text-xs text-3', text: 'Optional columns: Type, Currency, Category, Account, Notes.' })
-        ],
-        footer: button('Close', { variant: 'primary', onClick: () => errorDialog.close() })
-      });
-      return;
-    }
-
-    openImportPreview(preview, refresh);
-  } catch (error) {
-    toast(error.message || 'The file could not be read.', { variant: 'error' });
-  }
+    const text=await readFileAsText(file);
+    const header=parseCSV(text)[0];
+    if(!header?.length)throw new Error('The CSV is empty.');
+    const {mapping}=mapHeaders(header);
+    const fields=['date','title','amount','type','category','account','currency','notes'];
+    const controls=new Map();
+    const fieldsUI=fields.map(key=>{
+      const control=el('select',{className:'finora-control'},[
+        el('option',{value:'',text:'Not mapped'}),
+        ...header.map((name,index)=>el('option',{value:String(index),text:(name||'Unnamed')+' (column '+(index+1)+')'}))
+      ]);
+      control.value=mapping[key]===undefined?'':String(mapping[key]);
+      controls.set(key,control);
+      return el('label',{className:'finora-field'},[el('span',{text:key+(['date','title','amount'].includes(key)?' (required)':'')}),control]);
+    });
+    const order=el('select',{className:'finora-control'},[el('option',{value:'day-first',text:'Day/month/year'}),el('option',{value:'month-first',text:'Month/day/year'})]);
+    const error=el('p',{attrs:{role:'alert'}});
+    const dialog=openDialog({title:'Map CSV columns',wide:true,body:[
+      el('p',{text:'Match the columns in your file to Finora fields. Review the preview before saving.'}),
+      el('div',{className:'finance-fields'},fieldsUI),
+      el('label',{className:'finora-field'},[el('span',{text:'Ambiguous date order'}),order]),error
+    ],footer:[
+      button('Cancel',{variant:'ghost',onClick:()=>dialog.close()}),
+      button('Preview',{variant:'primary',onClick:()=>{
+        const columnMapping=Object.fromEntries([...controls].filter(([,control])=>control.value!=='').map(([key,control])=>[key,Number(control.value)]));
+        const preview=buildImportPreview(text,{columnMapping,dateOrder:order.value});
+        if(!preview.ok){error.textContent=preview.error;return;}
+        dialog.close();openImportPreview(preview,refresh);
+      }})
+    ]});
+  }catch(error){toast(error.message||'The file could not be read.',{variant:'error'});}
 }
 
 async function handleJsonFile(file, refresh) {
@@ -242,7 +254,7 @@ async function handleJsonFile(file, refresh) {
 function profilePanel(state, refresh) {
   const nameControl = field({
     id: 'profile-settings-name',
-    label: 'Name',
+    label: t('Name'),
     hint: 'Shown in greetings and the sidebar. Stored only in this browser.',
     input: el('input', {
       type: 'text',
@@ -288,7 +300,7 @@ function profilePanel(state, refresh) {
   });
 
   return card({
-    title: 'Profile',
+    title: t('Profile'),
     flush: true,
     body: [
       el('div', { className: 'setting-row setting-row--stack' }, [nameControl.field])
@@ -296,17 +308,34 @@ function profilePanel(state, refresh) {
   });
 }
 
+function recordBackupExport(){
+  commit(s=>({...s,preferences:{...s.preferences,lastBackupDate:todayISO()}}));
+}
 function generalPanel(state, refresh) {
   return card({
-    title: 'General',
+    title: t('General'),
     flush: true,
     body: [
       settingRow({
-        name: 'Default account',
+        name: t('Language'),
+        description: 'Beta translations cover navigation and selected controls; remaining text stays English.',
+        control: labelledSelect(t('Language'), LANGUAGES, state.preferences.language || 'en', value=>{
+          commit(s=>({...s,preferences:{...s.preferences,language:value}}));refresh();
+        })
+      }),
+      settingRow({
+        name: 'In-app reminders',
+        description: 'Show upcoming payments and monthly backup reminders on the overview while Finora is open. No background or push alerts.',
+        control: labelledSelect('In-app reminders',[{value:'off',label:'Off'},{value:'on',label:'On'}],state.preferences.reminders?'on':'off',value=>{
+          commit(s=>({...s,preferences:{...s.preferences,reminders:value==='on'}}));refresh();
+        })
+      }),
+      settingRow({
+        name: t('Default account'),
         description: 'Pre-selected when adding a transaction.',
         control: labelledSelect(
           'Default account',
-          state.accounts.map((account) => ({ value: account.id, label: account.name })),
+          state.accounts.filter(a=>!a.archived).map((account) => ({ value: account.id, label: account.name })),
           state.preferences.defaultAccountId,
           (value) => {
             commit((current) => ({
@@ -348,7 +377,7 @@ function generalPanel(state, refresh) {
 
 function appearancePanel(state, onThemeChange) {
   return card({
-    title: 'Appearance',
+    title: t('Appearance'),
     flush: true,
     body: [
       settingRow({
@@ -358,8 +387,8 @@ function appearancePanel(state, onThemeChange) {
           'Theme',
           [
             { value: 'system', label: 'Match system' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' }
+            { value: 'light', label: t('Light') },
+            { value: 'dark', label: t('Dark') }
           ],
           state.preferences.theme,
           (value) => onThemeChange(value)
@@ -373,11 +402,11 @@ function currencyPanel(state, refresh) {
   const inUse = new Set(state.transactions.map((tx) => tx.currency));
 
   return card({
-    title: 'Currency',
+    title: t('Currency'),
     flush: true,
     body: [
       settingRow({
-        name: 'Default currency',
+        name: t('Default currency'),
         description: 'Used for new records and for every total on the dashboard. '
           + 'Finora does not convert between currencies, so amounts in other currencies are always shown separately.',
         control: labelledSelect(
@@ -406,20 +435,61 @@ function currencyPanel(state, refresh) {
   });
 }
 
+function encryptedBackupPanel(refresh) {
+  const password = el('input',{className:'input',type:'password',attrs:{autocomplete:'new-password',maxlength:'1024'}});
+  const confirm = el('input',{className:'input',type:'password',attrs:{autocomplete:'new-password',maxlength:'1024'}});
+  const file = el('input',{type:'file',attrs:{accept:'.finora,.json,application/json'}});
+  const restorePassword = el('input',{className:'input',type:'password',attrs:{autocomplete:'current-password',maxlength:'1024'}});
+  const message=el('p',{className:'text-sm',attrs:{role:'status'}});
+  const labelled=(title,node)=>el('label',{className:'finora-field'},[el('span',{text:title}),node]);
+  const exportButton=button('Download encrypted backup',{variant:'secondary',onClick:async()=>{
+    exportButton.disabled=true;
+    try{
+      if(password.value!==confirm.value)throw new Error('Passwords must match.');
+      await flush();
+      const encrypted=await encryptBackup(JSON.stringify(buildBackup(getState())),password.value);
+      downloadFile(exportFilename('finora'),encrypted,'application/json');
+      password.value='';confirm.value='';recordBackupExport();toast('Encrypted backup download initiated.');
+    }catch(error){message.textContent=error.message}
+    finally{exportButton.disabled=false}
+  }});
+  const importButton=button('Restore encrypted backup',{variant:'secondary',onClick:async()=>{
+    importButton.disabled=true;
+    try{
+      const encrypted=await readFileAsText(file.files?.[0],{maxBytes:22*1024*1024});
+      const plain=await decryptBackup(encrypted,restorePassword.value);
+      const envelope=JSON.parse(plain);
+      if(envelope?.app!=='Finora'||!Array.isArray(envelope?.data?.transactions))throw new Error('Not a Finora backup.');
+      const result=readBackup(plain);
+      if(!result.ok)throw new Error(result.error);
+      if(!await confirmDialog({title:'Replace all Finora data?',message:'This replaces your current local data with the decrypted backup. Export your current data first if needed.',confirmLabel:'Replace data',danger:true}))return;
+      replaceState(result.state);refresh();toast('Encrypted backup restored.');
+    }catch(error){message.textContent=error.message}
+    finally{restorePassword.value='';importButton.disabled=false}
+  }});
+  return el('div',{className:'stack',style:{padding:'var(--s-4)'}},[
+    el('h3',{text:'Encrypted backups'}),
+    el('p',{className:'text-sm text-2',text:'AES-256-GCM protected backup files. Use a strong password; it cannot be recovered. Live browser data is not encrypted by this feature.'}),
+    labelled('Backup password (12+ characters)',password),labelled('Confirm backup password',confirm),exportButton,
+    labelled('Encrypted backup file',file),labelled('Restore password',restorePassword),importButton,message
+  ]);
+}
+
 function dataPanel(state, refresh) {
   const status = getStatus();
 
   const rows = [
     settingRow({
       name: 'Export JSON backup',
-      description: 'Everything: transactions, budgets, recurring items, goals and settings.',
+      description: 'Everything: transactions, transfers, debts, budgets, recurring items, goals and settings.',
       control: button('Export JSON', {
         variant: 'secondary',
         iconName: 'download',
         onClick: async () => {
           await flush();
           downloadFile(exportFilename('json'), JSON.stringify(buildBackup(getState()), null, 2), 'application/json');
-          toast('Backup downloaded.');
+          recordBackupExport();
+          toast('Backup download initiated.');
         }
       })
     }),
@@ -471,7 +541,7 @@ function dataPanel(state, refresh) {
         onClick: async () => {
           const confirmed = await confirmDialog({
             title: 'Replace everything with demo data?',
-            message: 'Your current transactions, budgets, recurring items and goals will be deleted and replaced with sample data.',
+            message: 'Your current transactions, transfers, debts, budgets, recurring items and goals will be deleted and replaced with sample data.',
             confirmLabel: 'Load demo data',
             danger: true
           });
@@ -516,7 +586,7 @@ function dataPanel(state, refresh) {
   ];
 
   return card({
-    title: 'Data',
+    title: t('Data'),
     flush: true,
     body: [
       status.persistent
@@ -528,7 +598,8 @@ function dataPanel(state, refresh) {
               { variant: 'danger', iconName: 'alert', title: 'Data is not being saved' }
             )
           ]),
-      ...rows
+      ...rows,
+      encryptedBackupPanel(refresh)
     ]
   });
 }
@@ -536,7 +607,7 @@ function dataPanel(state, refresh) {
 function aboutPanel() {
   const status = getStatus();
   return card({
-    title: 'About',
+    title: t('About'),
     body: [
       el('p', { className: 'text-sm text-2', text: 'Finora keeps everything in this browser. No account, no server, no network requests.' }),
       el('dl', { className: 'stack mt-4' }, [
@@ -558,12 +629,12 @@ function aboutPanel() {
    ============================================================ */
 
 const PANELS = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'general', label: 'General' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'currency', label: 'Currency' },
-  { id: 'data', label: 'Data' },
-  { id: 'about', label: 'About' }
+  { id: 'profile', label: t('Profile') },
+  { id: 'general', label: t('General') },
+  { id: 'appearance', label: t('Appearance') },
+  { id: 'currency', label: t('Currency') },
+  { id: 'data', label: t('Data') },
+  { id: 'about', label: t('About') }
 ];
 
 export function render({ state, router, refresh, onThemeChange }) {
@@ -588,7 +659,7 @@ export function render({ state, router, refresh, onThemeChange }) {
     PANELS.map((panel) => el('button', {
       type: 'button',
       className: 'settings-nav__item',
-      text: panel.label,
+      text: t(panel.label),
       attrs: { 'aria-current': String(panel.id === activeId) },
       on: {
         click: () => {
@@ -604,7 +675,7 @@ export function render({ state, router, refresh, onThemeChange }) {
     el('header', { className: 'page-head' }, [
       el('div', { className: 'page-head__text' }, [
         el('p', { className: 'page-head__eyebrow', text: 'Preferences' }),
-        el('h1', { className: 'page-head__title', text: 'Settings' })
+        el('h1', { className: 'page-head__title', text: t('Settings') })
       ])
     ]),
     el('div', { className: 'settings-grid' }, [nav, panelHost])

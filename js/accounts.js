@@ -7,7 +7,7 @@
  */
 
 import { ACCOUNT_TYPE_LABELS } from './config.js';
-import { roundMoney } from './utils.js';
+import { roundMoney, toMinor, fromMinor } from './utils.js';
 
 export function getAccount(state, accountId) {
   const found = state.accounts.find((account) => account.id === accountId);
@@ -22,14 +22,14 @@ export function accountTypeLabel(type) {
   return ACCOUNT_TYPE_LABELS[type] || 'Account';
 }
 
-export function accountOptions(state) {
-  return state.accounts.map((account) => ({ value: account.id, label: account.name }));
+export function accountOptions(state, includeId = null) {
+  return state.accounts.filter(a=>!a.archived || a.id===includeId).map(account => ({ value: account.id, label: account.name+(account.archived?' (archived)':'') }));
 }
 
 export function defaultAccountId(state) {
   const preferred = state.preferences.defaultAccountId;
-  if (state.accounts.some((account) => account.id === preferred)) return preferred;
-  return state.accounts.length ? state.accounts[0].id : '';
+  if (state.accounts.some((account) => account.id === preferred && !account.archived)) return preferred;
+  return state.accounts.find(a=>!a.archived)?.id || '';
 }
 
 /**
@@ -38,16 +38,25 @@ export function defaultAccountId(state) {
  */
 export function accountBalance(state, accountId, untilISO = null) {
   const account = getAccount(state, accountId);
-  let balance = account.openingBalance || 0;
+  let balance = toMinor(account.openingBalance || 0);
 
   for (const tx of state.transactions) {
     if (tx.accountId !== accountId) continue;
     if (untilISO && tx.date > untilISO) continue;
     // A transaction in a different currency to its account cannot be added in.
     if (tx.currency !== account.currency) continue;
-    balance += tx.type === 'income' ? tx.amount : -tx.amount;
+    balance += tx.type === 'income' ? toMinor(tx.amount) : -toMinor(tx.amount);
   }
-  return roundMoney(balance);
+  for (const transfer of state.transfers || []) {
+    if (untilISO && transfer.date > untilISO) continue;
+    if (transfer.fromAccountId === accountId && transfer.currency === account.currency) balance -= toMinor(transfer.amount);
+    if (transfer.toAccountId === accountId && (transfer.toCurrency || transfer.currency) === account.currency) balance += toMinor(transfer.receivedAmount ?? transfer.amount);
+  }
+  for(const debt of state.debts||[])for(const p of debt.payments||[]){
+    if(p.accountId!==accountId||debt.currency!==account.currency||(untilISO&&p.date>untilISO))continue;
+    balance+=(debt.kind==='owed'?-1n:1n)*toMinor(p.principal);
+  }
+  return fromMinor(balance);
 }
 
 /**
@@ -63,7 +72,7 @@ export function balancesByCurrency(state, untilISO = null) {
       byCurrency.set(account.currency, { total: 0, accounts: [] });
     }
     const bucket = byCurrency.get(account.currency);
-    bucket.total = roundMoney(bucket.total + balance);
+    bucket.total = fromMinor(toMinor(bucket.total)+toMinor(balance));
     bucket.accounts.push({ ...account, balance });
   }
 

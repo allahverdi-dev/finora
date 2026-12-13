@@ -11,6 +11,7 @@ import { totalsFor } from './transactions.js';
 import { getCategory } from './categories.js';
 import {
   roundMoney,
+  toMinor, fromMinor,
   safeDivide,
   currentMonthKey,
   monthRangeKeys,
@@ -72,15 +73,15 @@ export function monthlySeries(state, { months = 6, endKey = currentMonthKey() } 
 
 /** Totals across a whole period, plus the per-month average. */
 export function periodTotals(series) {
-  let income = 0;
-  let expenses = 0;
+  let incomeMinor = 0n;
+  let expensesMinor = 0n;
   for (const point of series) {
-    income += point.income;
-    expenses += point.expenses;
+    incomeMinor += toMinor(point.income);
+    expensesMinor += toMinor(point.expenses);
   }
-  income = roundMoney(income);
-  expenses = roundMoney(expenses);
-  const net = roundMoney(income - expenses);
+  const income=fromMinor(incomeMinor);
+  const expenses=fromMinor(expensesMinor);
+  const net=fromMinor(incomeMinor-expensesMinor);
   const months = Math.max(1, series.length);
 
   return {

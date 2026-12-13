@@ -56,11 +56,11 @@ export function createRouter(onNavigate) {
       started = true;
       window.addEventListener('hashchange', handleChange);
 
-      // Normalise a missing or unknown hash so the address bar always shows
-      // a real route, without adding a spurious history entry.
+      // The empty hash is already a valid overview. Avoid rewriting the URL
+      // during first-run onboarding; normalize only an explicit invalid hash.
       const parsed = parseHash(window.location.hash);
       const canonical = buildHash(parsed.path, parsed.query);
-      if (window.location.hash !== canonical) {
+      if (window.location.hash && window.location.hash !== canonical) {
         window.history.replaceState(null, '', canonical);
       }
       current = parsed;

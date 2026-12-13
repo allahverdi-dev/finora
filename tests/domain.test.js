@@ -16,7 +16,7 @@ import {
 
 import {
   monthlyEquivalent, yearlyEquivalent, nextOccurrence, occurrencesBetween,
-  upcomingPayments, monthlyTotals as recurringMonthlyTotals, markOccurrencePaid
+  upcomingPayments, overduePayments, monthlyTotals as recurringMonthlyTotals, markOccurrencePaid
 } from '../js/recurring.js';
 
 import { evaluateGoal, goalsSummary, describeDeadline } from '../js/goals.js';
@@ -738,5 +738,38 @@ describe('display name in JSON backups', () => {
     const result = readBackup(JSON.stringify(backup));
     expect(result.ok).toBeTruthy();
     expect(result.state.preferences.displayName).toBe('');
+  });
+});
+
+describe('recurrence regressions', () => {
+  test('annual equivalents use the original amount', () => {
+    expect(yearlyEquivalent(100, 'yearly')).toBe(100);
+    expect(yearlyEquivalent(1, 'weekly')).toBe(52);
+  });
+  test('a monthly schedule retains its day after February', () => {
+    expect(occurrencesBetween({ nextDate: '2026-01-31', frequency: 'monthly' }, '2026-01-01', '2026-04-30'))
+      .toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  });
+});
+
+describe('recurring end date',()=>{
+  test('the final date is inclusive and later occurrences are omitted',()=>{
+    expect(occurrencesBetween({nextDate:'2026-01-31',frequency:'monthly',endDate:'2026-03-31'},'2026-01-01','2026-05-01')).toEqual(['2026-01-31','2026-02-28','2026-03-31']);
+  });
+});
+
+describe('advanced recurrence',()=>{
+  test('two-month schedule preserves month-end anchor and amount estimate',()=>{
+    const item={nextDate:'2024-01-31',frequency:'monthly',interval:2};
+    expect(occurrencesBetween(item,'2024-01-01','2024-06-01')).toEqual(['2024-01-31','2024-03-31','2024-05-31']);
+    expect(monthlyEquivalent(100,'monthly',2)).toBe(50);
+  });
+  test('old weekly schedule jumps into the requested window',()=>{
+    expect(occurrencesBetween({nextDate:'2000-01-01',frequency:'weekly'},'2026-01-01','2026-01-07')).toEqual(['2026-01-03']);
+  });
+  test('overdue occurrences are visible, not automatically recorded',()=>{
+    const s=fixture({transactions:[],recurringItems:[{id:'r-over',title:'Rent',type:'expense',amount:100,currency:'USD',frequency:'monthly',nextDate:'2026-01-15',active:true,categoryId:'cat-rent',accountId:'acc-current'}]});
+    expect(overduePayments(s,'2026-03-01',90).map(r=>r.date)).toEqual(['2026-01-15','2026-02-15']);
+    expect(s.transactions).toHaveLength(0);
   });
 });

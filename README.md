@@ -73,6 +73,10 @@ It is designed as a privacy-first browser application: there is no account syste
 
 ---
 
+## Development roadmap
+
+See [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md). This development branch is unreleased; see the roadmap for implementation status and remaining work.
+
 ## Overview
 
 Finora is not a banking client, trading platform, crypto dashboard, or AI financial advisor.
@@ -553,7 +557,7 @@ finora/
 
 ## State Model
 
-Finora currently uses schema version 3.
+This development branch uses schema version 5, adding transfers (including user-entered FX amounts), debt records, recurring anchor days and additional preferences. See [ROADMAP.md](ROADMAP.md) for remaining limitations.
 
 A simplified representation:
 
@@ -949,8 +953,7 @@ python -m http.server 8000
 Finora currently has:
 
 ```text
-228 passing
-0 failing
+228 passing / 0 failing (previous documented baseline; rerun the suite for this branch)
 ```
 
 The suite covers areas including:
@@ -1051,19 +1054,17 @@ Multiple currencies can be represented and formatted, but Finora does not fetch 
 
 Totals are not silently converted using invented or stale rates.
 
-### No account transfers
+### Transfer limitations
 
-The current transaction model focuses on income and expenses.
+Transfers are recorded separately from income and expense transactions. For currency exchange, enter both actual amounts; Finora does not fetch rates. JSON backups retain transfers and debts; transaction CSV exports do not include them.
 
-Internal transfers between accounts are not yet represented as a dedicated transaction type.
+### Localization beta
 
-### English interface
+English is the complete interface. Azerbaijani, Turkish and Russian translate navigation and selected controls; other strings fall back to English.
 
-The current UI ships in English.
+### Recurring schedule limitations
 
-### No recurring end dates
-
-Recurring items currently focus on active/paused state and occurrence generation rather than scheduled termination dates.
+Optional end dates are supported. Custom intervals, missed payment reconciliation and reliable background notifications remain future work.
 
 ### Local data can be cleared
 

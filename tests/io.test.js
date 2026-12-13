@@ -1,7 +1,7 @@
 import { describe, test, expect } from './harness.js';
 import { normalizeState, createEmptyState } from '../js/schema.js';
 import {
-  parseCSV, detectDelimiter, toCSV, mapHeaders, parseImportDate,
+  parseCSV, detectDelimiter, toCSV, mapHeaders, parseImportDate, spreadsheetSafeText,
   buildImportPreview, previewToTransactions, transactionsToCSV,
   buildBackup, readBackup
 } from '../js/import-export.js';
@@ -387,5 +387,25 @@ describe('routing', () => {
     const parsed = parseHash(buildHash('/transactions', query));
     expect(parsed.query.q).toBe('a & b');
     expect(parsed.query.type).toBe('expense');
+  });
+});
+
+describe('spreadsheet export safety', () => {
+  test('formula-like text is neutralised without changing ordinary text', () => {
+    expect(spreadsheetSafeText('=1+1')).toBe("'=1+1");
+    expect(spreadsheetSafeText('  @SUM(1)')).toBe("'  @SUM(1)");
+    expect(spreadsheetSafeText('Groceries')).toBe('Groceries');
+  });
+});
+
+describe('custom CSV mapping',()=>{
+  test('maps arbitrary headers with explicit date order',()=>{
+    const result=buildImportPreview('When,Merchant name,Value\n03/04/2026,Shop,-12',{state:createEmptyState(),columnMapping:{date:0,title:1,amount:2},dateOrder:'month-first'});
+    expect(result.ok).toBe(true);
+    expect(result.rows[0].parsed.date).toBe('2026-03-04');
+    expect(result.rows[0].parsed.amount).toBe(12);
+  });
+  test('duplicate column mappings are refused',()=>{
+    expect(buildImportPreview('A,B\n2026-01-01,1',{state:createEmptyState(),columnMapping:{date:0,title:1,amount:1}}).ok).toBe(false);
   });
 });

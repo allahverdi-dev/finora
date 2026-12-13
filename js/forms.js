@@ -11,7 +11,7 @@ import { getState } from './store.js';
 import { el, field, select, openDialog, button, toast, announce, clear } from './ui.js';
 import { categoryOptions } from './categories.js';
 import { accountOptions, defaultAccountId, getAccount } from './accounts.js';
-import { validateTransaction, addTransaction, updateTransaction } from './transactions.js';
+import { validateTransaction, addTransaction, updateTransaction, isDebtInterest } from './transactions.js';
 import { validateBudget, addBudget, updateBudget, availableCategories } from './budgets.js';
 import { validateRecurring, addRecurring, updateRecurring } from './recurring.js';
 import { validateGoal, addGoal, updateGoal, addContribution, evaluateGoal } from './goals.js';
@@ -111,6 +111,7 @@ function monthOptions(around = currentMonthKey(), back = 12, forward = 6) {
  */
 export function openTransactionForm({ transaction = null, defaults = {}, onSaved = null } = {}) {
   const state = getState();
+  if(transaction&&isDebtInterest(state,transaction.id)){toast('Edit or reverse this payment from Debts.',{variant:'error'});return null;}
   const editing = Boolean(transaction);
 
   let type = transaction ? transaction.type : (defaults.type || 'expense');
@@ -154,7 +155,7 @@ export function openTransactionForm({ transaction = null, defaults = {}, onSaved
   const accountControl = field({
     id: 'tx-account',
     label: 'Account',
-    input: select(accountOptions(state), {
+    input: select(accountOptions(state, transaction?.accountId), {
       value: transaction ? transaction.accountId : (defaults.accountId || defaultAccountId(state))
     })
   });
@@ -386,6 +387,8 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     })
   });
 
+  const intervalControl=field({id:'rec-interval',label:'Every N intervals',hint:'1 is the normal schedule; 2 means every two weeks/months/etc.',input:el('input',{className:'input',type:'number',min:'1',max:'12',step:'1',value:String(item?.interval||1)})});
+
   const nextDateControl = field({
     id: 'rec-next',
     label: 'Next date',
@@ -396,6 +399,8 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     })
   });
 
+  const endDateControl = field({ id: 'rec-end', label: 'End date (optional)', hint: 'No occurrences after this date.', input: el('input', { type: 'date', className: 'input', value: item?.endDate || '' }) });
+
   const categorySelect = select(categoryOptions(state, type), {
     value: item ? item.categoryId : ''
   });
@@ -404,7 +409,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
   const accountControl = field({
     id: 'rec-account',
     label: 'Account',
-    input: select(accountOptions(state), {
+    input: select(accountOptions(state, item?.accountId), {
       value: item ? item.accountId : defaultAccountId(state)
     })
   });
@@ -425,7 +430,9 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     title: titleControl,
     amount: amountControl,
     frequency: frequencyControl,
+    interval: intervalControl,
     nextDate: nextDateControl,
+    endDate: endDateControl,
     categoryId: categoryControl,
     accountId: accountControl
   };
@@ -437,7 +444,9 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     ]),
     titleControl.field,
     el('div', { className: 'field-row' }, [amountControl.field, frequencyControl.field]),
-    el('div', { className: 'field-row' }, [nextDateControl.field, categoryControl.field]),
+    intervalControl.field,
+    el('div', { className: 'field-row' }, [nextDateControl.field, endDateControl.field]),
+    categoryControl.field,
     accountControl.field
   ]);
 
@@ -449,7 +458,9 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
       amount: amountControl.input.value,
       type,
       frequency: frequencyControl.input.value,
+      interval: Number(intervalControl.input.value),
       nextDate: nextDateControl.input.value,
+      endDate: endDateControl.input.value,
       categoryId: categorySelect.value,
       accountId: accountControl.input.value,
       currency: item ? item.currency : getState().preferences.currency

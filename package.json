@@ -5,8 +5,9 @@
   "description": "Local-first personal finance dashboard. No dependencies, no build step.",
   "type": "module",
   "scripts": {
-    "test": "node tests/run.js",
-    "start": "node serve.js"
+    "test": "node tests/run.js && node tests/crypto-backup.test.js",
+    "start": "node serve.js",
+    "test:browser": "node tests/browser-smoke.mjs"
   },
   "license": "MIT"
 }
