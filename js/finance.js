@@ -114,3 +114,31 @@ export function forecast(state, { currency = state.preferences.currency, from = 
   });
   return { opening, closing: balance, lowest, currency, from, end, rows };
 }
+
+/** Fixed-rate amortization estimate, in cents; excludes fees and insurance. */
+export function loanSchedule(principal, annualRate, months) {
+  if (!Number.isFinite(principal) || principal <= 0 || principal > 1e9 ||
+      !Number.isFinite(annualRate) || annualRate < 0 || annualRate > 100 ||
+      !Number.isInteger(months) || months < 1 || months > 600) return null;
+  const start = Math.round(principal * 100);
+  if (start < 1) return null;
+  const rate = annualRate / 1200;
+  const payment = Math.max(1, Math.round(rate ? start * rate / -Math.expm1(-months * Math.log1p(rate)) : start / months));
+  let remaining = start, totalInterest = 0, totalPaid = 0;
+  const rows = [];
+  for (let month = 1; month <= months && remaining > 0; month++) {
+    const interest = Math.round(remaining * rate);
+    const paid = month === months ? remaining + interest : Math.min(remaining + interest, Math.max(interest + 1, payment));
+    const principalPaid = paid - interest;
+    remaining -= principalPaid;
+    totalInterest += interest; totalPaid += paid;
+    rows.push({ month, payment: paid/100, principal: principalPaid/100, interest: interest/100, remaining: remaining/100 });
+  }
+  return { monthlyPayment: rows[0].payment, totalInterest: totalInterest/100, totalPaid: totalPaid/100, rows };
+}
+export function emergencyFund(monthlyExpenses, months, saved) {
+  if (![monthlyExpenses,months,saved].every(Number.isFinite) || monthlyExpenses < 0 || monthlyExpenses > 1e9 ||
+      !Number.isInteger(months) || months < 1 || months > 24 || saved < 0 || saved > 1e12) return null;
+  const target = roundMoney(monthlyExpenses * months);
+  return { target, remaining: Math.max(0, roundMoney(target - saved)), monthsCovered: monthlyExpenses > 0 ? saved/monthlyExpenses : null };
+}

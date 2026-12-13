@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — financial core and planning
+- Loan amortization estimator, emergency fund planner and explicit budget rollover.
 - Same-currency transfers (create, edit, delete) and account management.
 - Custom categories and cashflow scenario planning with chronological financial calendar.
 - Recurring anchor-day preservation and annual equivalent rounding fix.

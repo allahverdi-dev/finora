@@ -1,6 +1,53 @@
 import { el, card, clear, append } from '../ui.js';
-import { forecast } from '../finance.js';
+import { forecast, loanSchedule, emergencyFund } from '../finance.js';
 import { formatMoney, todayISO } from '../utils.js';
+function calculatorField(label, value, props = {}) {
+  const control=el('input',{className:'finora-control',type:'number',value:String(value),...props});
+  return {control,node:el('label',{className:'finora-field'},[el('span',{text:label}),control])};
+}
+function loanPanel(currency) {
+  const principal=calculatorField('Loan principal ('+currency+')',1000,{min:'0.01',max:'1000000000',step:'0.01'});
+  const annual=calculatorField('Annual nominal interest (%)',12,{min:'0',max:'100',step:'0.01'});
+  const months=calculatorField('Term (months)',12,{min:'1',max:'600',step:'1'});
+  const out=el('div',{className:'stack',attrs:{'aria-live':'polite'}});
+  const update=()=>{
+    clear(out);
+    const result=loanSchedule(Number(principal.control.value),Number(annual.control.value),Number(months.control.value));
+    if(!result||[principal,annual,months].some(x=>x.control.value==='')){
+      append(out,el('p',{text:'Enter a positive principal, annual interest from 0–100%, and 1–600 whole months.'}));return;
+    }
+    append(out,[
+      el('p',{className:'stat__value num',text:formatMoney(result.monthlyPayment,currency)+' / month'}),
+      el('p',{text:'Total interest: '+formatMoney(result.totalInterest,currency)+' · Total paid: '+formatMoney(result.totalPaid,currency)}),
+      el('details',{},[el('summary',{text:'Repayment schedule ('+result.rows.length+' payments)'}),
+        ...result.rows.map(r=>el('div',{className:'finance-entry'},[
+          el('strong',{text:'Month '+r.month}),
+          el('span',{text:'Payment '+formatMoney(r.payment,currency)}),
+          el('span',{text:'Principal '+formatMoney(r.principal,currency)}),
+          el('span',{text:'Interest '+formatMoney(r.interest,currency)}),
+          el('span',{text:'Remaining '+formatMoney(r.remaining,currency)})
+        ]))])
+    ]);
+  };
+  [principal,annual,months].forEach(f=>f.control.addEventListener('input',update));update();
+  return card({title:'Loan calculator',body:[el('div',{className:'finance-fields'},[principal.node,annual.node,months.node]),
+    el('p',{className:'text-sm text-2',text:'Estimate for fixed-rate monthly repayments; excludes fees, insurance and lender-specific rounding. Does not create a debt or transaction.'}),out]});
+}
+function emergencyPanel(currency) {
+  const expenses=calculatorField('Essential monthly expenses ('+currency+')',300,{min:'0',step:'0.01'});
+  const months=calculatorField('Months of expenses',3,{min:'1',max:'24',step:'1'});
+  const saved=calculatorField('Already saved ('+currency+')',0,{min:'0',step:'0.01'});
+  const out=el('div',{className:'stack',attrs:{'aria-live':'polite'}});
+  const update=()=>{
+    clear(out);const result=emergencyFund(Number(expenses.control.value),Number(months.control.value),Number(saved.control.value));
+    if(!result||[expenses,months,saved].some(x=>x.control.value==='')){append(out,el('p',{text:'Enter valid expenses, savings and 1–24 months.'}));return;}
+    append(out,[el('p',{className:'stat__value num',text:'Target: '+formatMoney(result.target,currency)}),
+      el('p',{text:'Still needed: '+formatMoney(result.remaining,currency)}),
+      el('p',{text:result.monthsCovered===null?'Months covered: not applicable':'Months covered: '+result.monthsCovered.toFixed(1)})]);
+  };
+  [expenses,months,saved].forEach(f=>f.control.addEventListener('input',update));update();
+  return card({title:'Emergency fund planner',body:[el('div',{className:'finance-fields'},[expenses.node,months.node,saved.node]),out]});
+}
 export function render({ state }) {
   const currency = state.preferences.currency;
   const horizon = el('select',{className:'finora-control'},[30,90,180,365].map(n=>el('option',{value:String(n),text:n+' days'})));
@@ -37,6 +84,6 @@ export function render({ state }) {
         el('label',{className:'finora-field'},[el('span',{text:'Extra income or expense every 30 days ('+currency+')'}),adjustment])
       ]),
       el('p',{className:'text-sm text-2',text:'Use a negative number for extra expenses. Other currencies are excluded. Unscheduled future activity is not assumed.'})
-    ]}),output
+    ]}),output,loanPanel(currency),emergencyPanel(currency)
   ]);
 }

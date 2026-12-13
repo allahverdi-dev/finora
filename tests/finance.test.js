@@ -1,7 +1,8 @@
 import { describe,test,expect } from './harness.js';
 import { createEmptyState, normalizeState } from '../js/schema.js';
 import { replaceState,getState } from '../js/store.js';
-import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory } from '../js/finance.js';
+import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund } from '../js/finance.js';
+import { rolloverBudgets } from '../js/budgets.js';
 import { accountBalance } from '../js/accounts.js';
 import { totalsFor } from '../js/transactions.js';
 import { buildBackup, readBackup } from '../js/import-export.js';
@@ -53,5 +54,28 @@ describe('financial core upgrade',()=>{
   test('forecast uses explicit scenario assumptions',()=>{
     const result=forecast(state(),{currency:'AZN',from:'2026-01-01',days:60,extraMonthly:-50});
     expect(result.opening).toBe(500);expect(result.closing).toBe(400);expect(result.rows).toHaveLength(2);
+  });
+});
+
+describe('planning calculations',()=>{
+  test('zero-interest schedule reconciles principal to cents',()=>{
+    const result=loanSchedule(100,0,3);
+    expect(result.totalPaid).toBe(100);expect(result.totalInterest).toBe(0);
+    expect(result.rows[2].remaining).toBe(0);
+  });
+  test('fixed-interest schedule fully repays the principal',()=>{
+    const result=loanSchedule(1000,12,12);
+    expect(result.rows[result.rows.length-1].remaining).toBe(0);
+    expect(result.totalPaid-result.totalInterest).toBeCloseTo(1000);
+  });
+  test('emergency fund uses chosen target and existing savings',()=>{
+    expect(emergencyFund(300,3,200)).toEqual({target:900,remaining:700,monthsCovered:200/300});
+  });
+  test('rollover creates a limit plus unused amount exactly once',()=>{
+    const s=state();s.budgets=[{id:'old',categoryId:'cat-rent',month:'2026-01',limit:100}];
+    replaceState(s);
+    expect(rolloverBudgets('2026-01','2026-02')).toBe(1);
+    expect(getState().budgets.find(b=>b.month==='2026-02').limit).toBe(200);
+    expect(rolloverBudgets('2026-01','2026-02')).toBe(0);
   });
 });

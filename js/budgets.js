@@ -207,3 +207,16 @@ export function copyBudgets(fromMonth, toMonth) {
   }
   return created.length;
 }
+
+/** Explicit one-time rollover: create next-month budgets only where missing. */
+export function rolloverBudgets(fromMonth, toMonth) {
+  if (!isValidMonthKey(fromMonth) || !isValidMonthKey(toMonth) || fromMonth >= toMonth) return 0;
+  const state = getState();
+  const existing = new Set(budgetsForMonth(state,toMonth).map(b=>b.categoryId));
+  const now = new Date().toISOString();
+  const created = budgetsForMonth(state,fromMonth).filter(b=>!existing.has(b.categoryId))
+    .map(b=>({id:uid('bud'),categoryId:b.categoryId,month:toMonth,
+      limit:roundMoney(b.limit+Math.max(0,evaluateBudget(state,b).remaining)),createdAt:now,updatedAt:now}));
+  if(created.length) commit(s=>({...s,budgets:[...s.budgets,...created]}));
+  return created.length;
+}
