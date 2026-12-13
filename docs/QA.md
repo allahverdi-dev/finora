@@ -12,3 +12,5 @@ Before release:
 - Confirm limitations in README and roadmap; independent security and physical device review remain required.
 
 Automated tests are not a formal accessibility or security certification.
+
+The Chromium smoke test covers desktop routes, account creation and transfer persistence, mobile viewport checks and offline reload. Install the test-only tooling with `npm install --no-save --package-lock=false playwright@1.56.1`, then `npx playwright install chromium` and `npm run test:browser`. This does not add runtime dependencies. Check CI for actual results.

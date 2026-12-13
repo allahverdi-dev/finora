@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node tests/run.js && node tests/crypto-backup.test.js",
-    "start": "node serve.js"
+    "start": "node serve.js",
+    "test:browser": "node tests/browser-smoke.mjs"
   },
   "license": "MIT"
 }
