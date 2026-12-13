@@ -1,7 +1,7 @@
 import { describe, test, expect } from './harness.js';
 import { normalizeState, createEmptyState } from '../js/schema.js';
 import {
-  parseCSV, detectDelimiter, toCSV, mapHeaders, parseImportDate,
+  parseCSV, detectDelimiter, toCSV, mapHeaders, parseImportDate, spreadsheetSafeText,
   buildImportPreview, previewToTransactions, transactionsToCSV,
   buildBackup, readBackup
 } from '../js/import-export.js';
@@ -387,5 +387,13 @@ describe('routing', () => {
     const parsed = parseHash(buildHash('/transactions', query));
     expect(parsed.query.q).toBe('a & b');
     expect(parsed.query.type).toBe('expense');
+  });
+});
+
+describe('spreadsheet export safety', () => {
+  test('formula-like text is neutralised without changing ordinary text', () => {
+    expect(spreadsheetSafeText('=1+1')).toBe("'=1+1");
+    expect(spreadsheetSafeText('  @SUM(1)')).toBe("'  @SUM(1)");
+    expect(spreadsheetSafeText('Groceries')).toBe('Groceries');
   });
 });

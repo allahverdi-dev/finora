@@ -438,6 +438,7 @@ function normalizeRecurring(raw, report, context) {
       accountId,
       frequency: cleanEnum(entry.frequency, FREQUENCIES, 'monthly'),
       nextDate,
+      anchorDay: Number.isInteger(entry.anchorDay) && entry.anchorDay >= 1 && entry.anchorDay <= 31 ? entry.anchorDay : Number(nextDate.slice(8, 10)),
       active: cleanBoolean(entry.active, true),
       /** Guards against paying the same occurrence twice. */
       lastPaidDate: isValidISODate(entry.lastPaidDate) ? entry.lastPaidDate : null,

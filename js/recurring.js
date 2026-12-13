@@ -48,7 +48,8 @@ export function monthlyEquivalent(amount, frequency) {
 }
 
 export function yearlyEquivalent(amount, frequency) {
-  return roundMoney(monthlyEquivalent(amount, frequency) * 12);
+  const value = Number.isFinite(amount) ? amount : 0;
+  return roundMoney(value * (frequency === 'weekly' ? 52 : frequency === 'quarterly' ? 4 : frequency === 'yearly' ? 1 : 12));
 }
 
 export function frequencyLabel(frequency) {
@@ -59,8 +60,8 @@ export function frequencyLabel(frequency) {
  * Adds whole months while keeping the day of month where possible.
  * 31 Jan + 1 month is 28/29 Feb, not 2/3 March.
  */
-function addMonthsToDate(date, months) {
-  const day = date.getDate();
+function addMonthsToDate(date, months, anchorDay = date.getDate()) {
+  const day = Math.min(31, Math.max(1, anchorDay));
   const shifted = new Date(date.getFullYear(), date.getMonth() + months, 1);
   const daysInMonth = new Date(shifted.getFullYear(), shifted.getMonth() + 1, 0).getDate();
   shifted.setDate(Math.min(day, daysInMonth));
@@ -68,15 +69,15 @@ function addMonthsToDate(date, months) {
 }
 
 /** The occurrence after `iso` for a given frequency. */
-export function nextOccurrence(iso, frequency) {
+export function nextOccurrence(iso, frequency, anchorDay) {
   const date = parseISODate(iso);
   if (!date) return iso;
   switch (frequency) {
     case 'weekly': return addDays(iso, 7);
-    case 'quarterly': return toISODate(addMonthsToDate(date, 3));
-    case 'yearly': return toISODate(addMonthsToDate(date, 12));
+    case 'quarterly': return toISODate(addMonthsToDate(date, 3, anchorDay));
+    case 'yearly': return toISODate(addMonthsToDate(date, 12, anchorDay));
     case 'monthly':
-    default: return toISODate(addMonthsToDate(date, 1));
+    default: return toISODate(addMonthsToDate(date, 1, anchorDay));
   }
 }
 
@@ -90,20 +91,22 @@ export function occurrencesBetween(item, fromISO, toISO) {
   if (fromISO > toISO) return dates;
 
   let cursor = item.nextDate;
+  const anchorDay = item.anchorDay || Number(item.nextDate.slice(8, 10));
 
   // A schedule left behind while the app was closed: fast-forward to the window.
   let guard = 0;
   while (cursor < fromISO && guard < MAX_OCCURRENCES) {
-    const advanced = nextOccurrence(cursor, item.frequency);
+    const advanced = nextOccurrence(cursor, item.frequency, anchorDay);
     if (advanced === cursor) break;
     cursor = advanced;
     guard += 1;
   }
 
+  if (cursor < fromISO) return dates;
   guard = 0;
   while (cursor <= toISO && guard < MAX_OCCURRENCES) {
     dates.push(cursor);
-    const advanced = nextOccurrence(cursor, item.frequency);
+    const advanced = nextOccurrence(cursor, item.frequency, anchorDay);
     if (advanced === cursor) break;
     cursor = advanced;
     guard += 1;
@@ -269,6 +272,7 @@ export function addRecurring(values) {
     lastPaidDate: null,
     notes: '',
     ...values,
+    anchorDay: Number(values.nextDate.slice(8, 10)),
     amount: roundMoney(Math.abs(values.amount)),
     createdAt: now,
     updatedAt: now
@@ -285,6 +289,7 @@ export function updateRecurring(id, values) {
         ? {
             ...item,
             ...values,
+            anchorDay: values.anchorDay ?? (values.nextDate && values.nextDate !== item.nextDate ? Number(values.nextDate.slice(8, 10)) : item.anchorDay || Number(item.nextDate.slice(8, 10))),
             amount: values.amount === undefined ? item.amount : roundMoney(Math.abs(values.amount)),
             updatedAt: new Date().toISOString()
           }
@@ -354,7 +359,7 @@ export function markOccurrencePaid(itemId, occurrenceDate) {
 
   updateRecurring(item.id, {
     lastPaidDate: occurrenceDate,
-    ...(isNextDue ? { nextDate: nextOccurrence(occurrenceDate, item.frequency) } : {})
+    ...(isNextDue ? { anchorDay: item.anchorDay || Number(item.nextDate.slice(8, 10)), nextDate: nextOccurrence(occurrenceDate, item.frequency, item.anchorDay || Number(item.nextDate.slice(8, 10))) } : {})
   });
 
   return { ok: true, transaction };

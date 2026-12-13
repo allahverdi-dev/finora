@@ -740,3 +740,14 @@ describe('display name in JSON backups', () => {
     expect(result.state.preferences.displayName).toBe('');
   });
 });
+
+describe('recurrence regressions', () => {
+  test('annual equivalents use the original amount', () => {
+    expect(yearlyEquivalent(100, 'yearly')).toBe(100);
+    expect(yearlyEquivalent(1, 'weekly')).toBe(52);
+  });
+  test('a monthly schedule retains its day after February', () => {
+    expect(occurrencesBetween({ nextDate: '2026-01-31', frequency: 'monthly' }, '2026-01-01', '2026-04-30'))
+      .toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  });
+});

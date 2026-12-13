@@ -400,19 +400,25 @@ export function previewToTransactions(preview, { skipDuplicates = true } = {}) {
 
 export const CSV_COLUMNS = ['Date', 'Title', 'Type', 'Amount', 'Currency', 'Category', 'Account', 'Notes'];
 
+// Spreadsheet applications may execute user-controlled text as formulas.
+export function spreadsheetSafeText(value) {
+  const text = String(value ?? '');
+  return /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(text) ? "'" + text : text;
+}
+
 export function transactionsToCSV(state, transactions = state.transactions) {
   const rows = [CSV_COLUMNS];
   for (const tx of transactions) {
     rows.push([
       tx.date,
-      tx.title,
+      spreadsheetSafeText(tx.title),
       tx.type,
       // Signed so the file round-trips even without the Type column.
       (tx.type === 'expense' ? -tx.amount : tx.amount).toFixed(2),
       tx.currency,
-      getCategory(state, tx.categoryId).name,
-      getAccount(state, tx.accountId).name,
-      tx.notes || ''
+      spreadsheetSafeText(getCategory(state, tx.categoryId).name),
+      spreadsheetSafeText(getAccount(state, tx.accountId).name),
+      spreadsheetSafeText(tx.notes || '')
     ]);
   }
   return toCSV(rows);
