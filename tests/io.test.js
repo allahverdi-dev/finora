@@ -397,3 +397,15 @@ describe('spreadsheet export safety', () => {
     expect(spreadsheetSafeText('Groceries')).toBe('Groceries');
   });
 });
+
+describe('custom CSV mapping',()=>{
+  test('maps arbitrary headers with explicit date order',()=>{
+    const result=buildImportPreview('When,Merchant name,Value\n03/04/2026,Shop,-12',{state:createEmptyState(),columnMapping:{date:0,title:1,amount:2},dateOrder:'month-first'});
+    expect(result.ok).toBe(true);
+    expect(result.rows[0].parsed.date).toBe('2026-03-04');
+    expect(result.rows[0].parsed.amount).toBe(12);
+  });
+  test('duplicate column mappings are refused',()=>{
+    expect(buildImportPreview('A,B\n2026-01-01,1',{state:createEmptyState(),columnMapping:{date:0,title:1,amount:1}}).ok).toBe(false);
+  });
+});

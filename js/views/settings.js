@@ -22,7 +22,7 @@ import {
   downloadFile,
   exportFilename,
   readFileAsText,
-  CSV_COLUMNS
+  CSV_COLUMNS, parseCSV, mapHeaders
 } from '../import-export.js';
 import { addTransactions } from '../transactions.js';
 import { CURRENCIES, CURRENCY_CODES } from '../config.js';
@@ -166,27 +166,37 @@ function pickFile(accept) {
 
 async function handleCsvFile(file, refresh) {
   try {
-    const text = await readFileAsText(file);
-    const preview = buildImportPreview(text);
-
-    if (!preview.ok) {
-      const errorDialog = openDialog({
-        title: 'That CSV could not be read',
-        body: [
-          notice(preview.error, { variant: 'danger', iconName: 'alert' }),
-          el('p', { className: 'text-sm text-2', text: 'Finora expects a header row with at least these columns:' }),
-          el('p', { className: 'mono', text: 'Date, Title, Amount' }),
-          el('p', { className: 'text-xs text-3', text: 'Optional columns: Type, Currency, Category, Account, Notes.' })
-        ],
-        footer: button('Close', { variant: 'primary', onClick: () => errorDialog.close() })
-      });
-      return;
-    }
-
-    openImportPreview(preview, refresh);
-  } catch (error) {
-    toast(error.message || 'The file could not be read.', { variant: 'error' });
-  }
+    const text=await readFileAsText(file);
+    const header=parseCSV(text)[0];
+    if(!header?.length)throw new Error('The CSV is empty.');
+    const {mapping}=mapHeaders(header);
+    const fields=['date','title','amount','type','category','account','currency','notes'];
+    const controls=new Map();
+    const fieldsUI=fields.map(key=>{
+      const control=el('select',{className:'finora-control'},[
+        el('option',{value:'',text:'Not mapped'}),
+        ...header.map((name,index)=>el('option',{value:String(index),text:(name||'Unnamed')+' (column '+(index+1)+')'}))
+      ]);
+      control.value=mapping[key]===undefined?'':String(mapping[key]);
+      controls.set(key,control);
+      return el('label',{className:'finora-field'},[el('span',{text:key+(['date','title','amount'].includes(key)?' (required)':'')}),control]);
+    });
+    const order=el('select',{className:'finora-control'},[el('option',{value:'day-first',text:'Day/month/year'}),el('option',{value:'month-first',text:'Month/day/year'})]);
+    const error=el('p',{attrs:{role:'alert'}});
+    const dialog=openDialog({title:'Map CSV columns',wide:true,body:[
+      el('p',{text:'Match the columns in your file to Finora fields. Review the preview before saving.'}),
+      el('div',{className:'finance-fields'},fieldsUI),
+      el('label',{className:'finora-field'},[el('span',{text:'Ambiguous date order'}),order]),error
+    ],footer:[
+      button('Cancel',{variant:'ghost',onClick:()=>dialog.close()}),
+      button('Preview',{variant:'primary',onClick:()=>{
+        const columnMapping=Object.fromEntries([...controls].filter(([,control])=>control.value!=='').map(([key,control])=>[key,Number(control.value)]));
+        const preview=buildImportPreview(text,{columnMapping,dateOrder:order.value});
+        if(!preview.ok){error.textContent=preview.error;return;}
+        dialog.close();openImportPreview(preview,refresh);
+      }})
+    ]});
+  }catch(error){toast(error.message||'The file could not be read.',{variant:'error'});}
 }
 
 async function handleJsonFile(file, refresh) {
