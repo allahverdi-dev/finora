@@ -1,5 +1,5 @@
 /* Versioned same-origin application shell only. No personal data. */
-const CACHE = 'finora-shell-v1.1-draft10';
+const CACHE = 'finora-shell-v1.1-draft11';
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest",
@@ -69,6 +69,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  url.hash = '';
   if (event.request.mode === 'navigate' && (url.href.split('?')[0]===self.registration.scope || url.href.split('?')[0]===indexURL)) {
     // Use the same versioned shell as its scripts to avoid mixed releases.
     event.respondWith(caches.open(CACHE).then(cache=>cache.match(indexURL)).then(hit=>hit||fetch(event.request)));

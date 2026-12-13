@@ -15,11 +15,13 @@ try{
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack||e.message);});
   page.on('console',m=>{if(m.type()==='error'&&/\[finora\]/.test(m.text()))errors.push(m.text());});
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())console.log('MAIN NAV',frame.url());});
   await page.goto(origin);
+  await page.waitForFunction(()=>!!document.body);
   await page.locator('#profile-name').fill('QA Test');
   await page.getByRole('button',{name:'Continue',exact:true}).click();
   await page.getByRole('button',{name:/Start empty/}).click();
-  await page.locator('#shell').waitFor({state:'visible'}).catch(async error=>{console.error('Onboarding diagnostics',await page.evaluate(()=>({body:document.body?.innerText.slice(0,2000)||'',url:location.href,readyState:document.readyState,shellHidden:document.querySelector('#shell')?.hidden,host:!!document.querySelector('#onboarding-host'),shellDisplay:document.querySelector('#shell')?getComputedStyle(document.querySelector('#shell')).display:null})),errors);throw error;});
+  await page.locator('#shell').waitFor({state:'visible'}).catch(async error=>{console.error('Onboarding diagnostics',await page.evaluate(()=>({body:document.body?.innerText.slice(0,2000)||'',url:location.href,contentType:document.contentType,root:document.documentElement?.outerHTML.slice(0,800),readyState:document.readyState,shellHidden:document.querySelector('#shell')?.hidden,host:!!document.querySelector('#onboarding-host'),shellDisplay:document.querySelector('#shell')?getComputedStyle(document.querySelector('#shell')).display:null})),errors);throw error;});
   const navigate=async(route)=>{
     await page.evaluate(route=>{location.hash=route},route);
     await page.waitForFunction(route=>location.hash===route,route);
