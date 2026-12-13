@@ -73,6 +73,10 @@ It is designed as a privacy-first browser application: there is no account syste
 
 ---
 
+## Development roadmap
+
+See [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md). This development branch is unreleased; see the roadmap for implementation status and remaining work.
+
 ## Overview
 
 Finora is not a banking client, trading platform, crypto dashboard, or AI financial advisor.
@@ -553,7 +557,7 @@ finora/
 
 ## State Model
 
-Finora currently uses schema version 3.
+This development branch uses schema version 4, adding same-currency transfers and recurring anchor days.
 
 A simplified representation:
 
@@ -949,8 +953,7 @@ python -m http.server 8000
 Finora currently has:
 
 ```text
-228 passing
-0 failing
+228 passing / 0 failing (previous documented baseline; rerun the suite for this branch)
 ```
 
 The suite covers areas including:
@@ -1051,11 +1054,9 @@ Multiple currencies can be represented and formatted, but Finora does not fetch 
 
 Totals are not silently converted using invented or stale rates.
 
-### No account transfers
+### Transfer limitations
 
-The current transaction model focuses on income and expenses.
-
-Internal transfers between accounts are not yet represented as a dedicated transaction type.
+Same-currency transfers are recorded separately from income and expense transactions. Cross-currency transfers are not implemented. JSON backups retain transfers; transaction CSV exports do not include transfers.
 
 ### English interface
 

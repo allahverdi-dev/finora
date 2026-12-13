@@ -6,6 +6,9 @@
 <meta name="description" content="Finora — a local-first personal finance dashboard. Understand where your money goes. Plan what comes next.">
 <meta name="color-scheme" content="light dark">
 <title>Finora</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14624f">
+<link rel="stylesheet" href="css/planning.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>
 /* Applies the stored theme before first paint to avoid a flash of the wrong theme.
@@ -121,6 +124,7 @@
 <div class="sr-only" id="live-region" role="status" aria-live="polite"></div>
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/pwa.js"></script>
 <noscript>
   <p style="padding:24px;font:16px system-ui">Finora needs JavaScript to run. All data stays in your browser.</p>
 </noscript>
