@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { el, card, button, toast, confirmDialog } from '../ui.js';
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, CURRENCY_CODES } from '../config.js';
 import { accountBalance } from '../accounts.js';
@@ -65,13 +66,13 @@ export function render({ state }) {
   return el('div',{className:'stack'},[
     el('header',{className:'page-head'},[el('div',{className:'page-head__text'},[
       el('p',{className:'page-head__eyebrow',text:'Financial core'}),
-      el('h1',{className:'page-head__title',text:'Accounts & transfers'}),
+      el('h1',{className:'page-head__title',text:t('Accounts & transfers')}),
       el('p',{className:'page-head__sub',text:'Move money between accounts without counting it as income or expense.'})
     ])]),
     el('div',{className:'grid grid--cards'},accountCards),
-    card({title:'Create account',body:accountForm(state)}),
-    card({title:'Record a transfer',body:transferForm(state)}),
-    card({title:'Transfer history',body:transfers.length ? transfers.map(t=>el('div',{className:'finance-panel'},[
+    card({title:t('Create account'),body:accountForm(state)}),
+    card({title:t('Record a transfer'),body:transferForm(state)}),
+    card({title:t('Transfer history'),body:transfers.length ? transfers.map(t=>el('div',{className:'finance-panel'},[
       el('div',{className:'finance-entry'},[
         el('div',{},[el('strong',{text:(names.get(t.fromAccountId)||'Unknown')+' → '+(names.get(t.toAccountId)||'Unknown')}),
           el('p',{className:'text-sm text-2',text:t.date+(t.notes?' · '+t.notes:'')})]),
@@ -79,7 +80,7 @@ export function render({ state }) {
         del('Delete transfer?', 'Both account balances will be recalculated.',()=>deleteTransfer(t.id))
       ]),details('Edit transfer',transferForm(state,t))
     ])):el('p',{className:'text-sm text-2',text:'No transfers yet.'})}),
-    card({title:'Custom categories',body:[
+    card({title:t('Custom categories'),body:[
       categoryForm(), ...state.categories.map(c=>el('div',{className:'finance-panel'},[
         el('div',{className:'finance-entry'},[el('span',{text:c.name+' · '+c.kind}),del('Delete category?', 'Categories linked to records cannot be deleted.',()=>deleteCategory(c.id))]),
         details('Edit category',categoryForm(c))

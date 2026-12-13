@@ -10,6 +10,7 @@ import { commit, getState, getStatus, replaceState, clearAll, flush } from '../s
 import {
   el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append, field
 } from '../ui.js';
+import { LANGUAGES, t } from '../i18n.js';
 import { encryptBackup, decryptBackup } from '../crypto-backup.js';
 import { buildDemoState } from '../demo.js';
 import { validateDisplayName } from '../profile.js';
@@ -253,7 +254,7 @@ async function handleJsonFile(file, refresh) {
 function profilePanel(state, refresh) {
   const nameControl = field({
     id: 'profile-settings-name',
-    label: 'Name',
+    label: t('Name'),
     hint: 'Shown in greetings and the sidebar. Stored only in this browser.',
     input: el('input', {
       type: 'text',
@@ -299,7 +300,7 @@ function profilePanel(state, refresh) {
   });
 
   return card({
-    title: 'Profile',
+    title: t('Profile'),
     flush: true,
     body: [
       el('div', { className: 'setting-row setting-row--stack' }, [nameControl.field])
@@ -309,11 +310,18 @@ function profilePanel(state, refresh) {
 
 function generalPanel(state, refresh) {
   return card({
-    title: 'General',
+    title: t('General'),
     flush: true,
     body: [
       settingRow({
-        name: 'Default account',
+        name: t('Language'),
+        description: 'Beta translations cover navigation and selected controls; remaining text stays English.',
+        control: labelledSelect(t('Language'), LANGUAGES, state.preferences.language || 'en', value=>{
+          commit(s=>({...s,preferences:{...s.preferences,language:value}}));refresh();
+        })
+      }),
+      settingRow({
+        name: t('Default account'),
         description: 'Pre-selected when adding a transaction.',
         control: labelledSelect(
           'Default account',
@@ -359,7 +367,7 @@ function generalPanel(state, refresh) {
 
 function appearancePanel(state, onThemeChange) {
   return card({
-    title: 'Appearance',
+    title: t('Appearance'),
     flush: true,
     body: [
       settingRow({
@@ -369,8 +377,8 @@ function appearancePanel(state, onThemeChange) {
           'Theme',
           [
             { value: 'system', label: 'Match system' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' }
+            { value: 'light', label: t('Light') },
+            { value: 'dark', label: t('Dark') }
           ],
           state.preferences.theme,
           (value) => onThemeChange(value)
@@ -384,11 +392,11 @@ function currencyPanel(state, refresh) {
   const inUse = new Set(state.transactions.map((tx) => tx.currency));
 
   return card({
-    title: 'Currency',
+    title: t('Currency'),
     flush: true,
     body: [
       settingRow({
-        name: 'Default currency',
+        name: t('Default currency'),
         description: 'Used for new records and for every total on the dashboard. '
           + 'Finora does not convert between currencies, so amounts in other currencies are always shown separately.',
         control: labelledSelect(
@@ -567,7 +575,7 @@ function dataPanel(state, refresh) {
   ];
 
   return card({
-    title: 'Data',
+    title: t('Data'),
     flush: true,
     body: [
       status.persistent
@@ -588,7 +596,7 @@ function dataPanel(state, refresh) {
 function aboutPanel() {
   const status = getStatus();
   return card({
-    title: 'About',
+    title: t('About'),
     body: [
       el('p', { className: 'text-sm text-2', text: 'Finora keeps everything in this browser. No account, no server, no network requests.' }),
       el('dl', { className: 'stack mt-4' }, [
@@ -610,12 +618,12 @@ function aboutPanel() {
    ============================================================ */
 
 const PANELS = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'general', label: 'General' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'currency', label: 'Currency' },
-  { id: 'data', label: 'Data' },
-  { id: 'about', label: 'About' }
+  { id: 'profile', label: t('Profile') },
+  { id: 'general', label: t('General') },
+  { id: 'appearance', label: t('Appearance') },
+  { id: 'currency', label: t('Currency') },
+  { id: 'data', label: t('Data') },
+  { id: 'about', label: t('About') }
 ];
 
 export function render({ state, router, refresh, onThemeChange }) {
@@ -640,7 +648,7 @@ export function render({ state, router, refresh, onThemeChange }) {
     PANELS.map((panel) => el('button', {
       type: 'button',
       className: 'settings-nav__item',
-      text: panel.label,
+      text: t(panel.label),
       attrs: { 'aria-current': String(panel.id === activeId) },
       on: {
         click: () => {
@@ -656,7 +664,7 @@ export function render({ state, router, refresh, onThemeChange }) {
     el('header', { className: 'page-head' }, [
       el('div', { className: 'page-head__text' }, [
         el('p', { className: 'page-head__eyebrow', text: 'Preferences' }),
-        el('h1', { className: 'page-head__title', text: 'Settings' })
+        el('h1', { className: 'page-head__title', text: t('Settings') })
       ])
     ]),
     el('div', { className: 'settings-grid' }, [nav, panelHost])

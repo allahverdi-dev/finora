@@ -579,6 +579,7 @@ function normalizePreferences(raw, accounts, hasData, report) {
   return {
     currency,
     defaultAccountId,
+    language: cleanEnum(source.language, ['en','az','tr','ru'], 'en'),
     theme: cleanEnum(source.theme, ['system', 'light', 'dark'], DEFAULT_PREFERENCES.theme),
     monthStartDay,
     displayName,

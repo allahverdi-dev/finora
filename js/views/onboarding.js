@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /**
  * First run.
  *
@@ -60,7 +61,7 @@ export function renderWelcome({
 }) {
   const nameControl = field({
     id: 'profile-name',
-    label: 'Your name',
+    label: t('Your name'),
     input: el('input', {
       type: 'text',
       className: 'input',
@@ -171,7 +172,7 @@ export function renderChoices({ onDone }) {
     el('div', { className: 'choice-list' }, [
       choice({
         iconName: 'chart',
-        name: 'Start with demo data',
+        name: t('Start with demo data'),
         description: 'Nine months of realistic sample transactions, budgets, subscriptions and goals. '
           + 'Good for a look around — you can clear it at any time.',
         onClick: () => {
@@ -184,13 +185,13 @@ export function renderChoices({ onDone }) {
       }),
       choice({
         iconName: 'plus',
-        name: 'Start empty',
+        name: t('Start empty'),
         description: 'A clean slate with default categories and accounts. Add your first transaction yourself.',
         onClick: finish
       }),
       choice({
         iconName: 'upload',
-        name: 'Import a backup',
+        name: t('Import a backup'),
         description: 'Restore a Finora JSON export from another browser or device.',
         onClick: importBackup
       })

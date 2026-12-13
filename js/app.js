@@ -8,6 +8,7 @@
  */
 
 import { initStore, getState, getStatus, commit, subscribe, getWriteError } from './store.js';
+import { setLanguage, t } from './i18n.js';
 import { mirrorTheme } from './storage.js';
 import { createRouter, buildHash } from './router.js';
 import { createChrome } from './views/sidebar.js';
@@ -64,6 +65,7 @@ async function boot() {
   const main = document.getElementById('main');
 
   await initStore();
+  setLanguage(getState().preferences.language);
 
   let chrome = null;
   const isMobile = () => window.matchMedia(MOBILE_QUERY).matches;
@@ -147,6 +149,7 @@ async function boot() {
   let renderScheduled = false;
 
   function renderRoute({ focusMain = false } = {}) {
+    setLanguage(getState().preferences.language);
     const route = currentRoute;
     const view = VIEWS[route] || VIEWS['/'];
 
@@ -175,6 +178,7 @@ async function boot() {
     }
 
     if (chrome) {
+      chrome.setLanguage();
       chrome.setActiveRoute(route);
       chrome.setProfile(getState().preferences.displayName);
     }

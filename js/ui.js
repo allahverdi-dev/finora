@@ -7,6 +7,8 @@
  * application, so imported or stored data cannot introduce markup or script.
  */
 
+import { t } from './i18n.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /* ============================================================
@@ -490,7 +492,7 @@ export function card({ title, actions = null, body, flush = false, headingLevel 
   return el('section', { className: 'card' }, [
     title
       ? el('div', { className: 'card__head' }, [
-          el(headingLevel, { className: 'card__title', text: title }),
+          el(headingLevel, { className: 'card__title', text: t(title) }),
           actions
         ])
       : null,
@@ -507,7 +509,7 @@ export function field({ label, input, hint = '', id }) {
   const hintNode = hint ? el('p', { className: 'field__hint', text: hint }) : null;
 
   const wrapper = el('div', { className: 'field' }, [
-    el('label', { className: 'field__label', text: label, attrs: { for: id } }),
+    el('label', { className: 'field__label', text: t(label), attrs: { for: id } }),
     input,
     hintNode,
     errorNode

@@ -103,6 +103,7 @@ export const DEFAULT_PREFERENCES = {
   currency: 'USD',
   defaultAccountId: 'acc-current',
   theme: 'system',
+  language: 'en',
   /** 1 = calendar month. Any other day starts the financial month there. */
   monthStartDay: 1,
   onboarded: false,

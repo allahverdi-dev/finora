@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /**
  * Analytics.
  *
@@ -63,8 +64,8 @@ export function render({ state, refresh, isMobile }) {
 
   const header = el('header', { className: 'page-head' }, [
     el('div', { className: 'page-head__text' }, [
-      el('p', { className: 'page-head__eyebrow', text: 'Insights' }),
-      el('h1', { className: 'page-head__title', text: 'Analytics' }),
+      el('p', { className: 'page-head__eyebrow', text: t('Insights') }),
+      el('h1', { className: 'page-head__title', text: t('Analytics') }),
       el('p', {
         className: 'page-head__sub',
         text: `Income, spending and savings across the last ${months} ${months === 1 ? 'month' : 'months'}.`
@@ -176,7 +177,7 @@ export function render({ state, refresh, isMobile }) {
             el('thead', {}, [
               el('tr', {}, [
                 el('th', { attrs: { scope: 'col' }, text: 'Month' }),
-                el('th', { className: 'col-amount', attrs: { scope: 'col' }, text: 'Income' }),
+                el('th', { className: 'col-amount', attrs: { scope: 'col' }, text: t('Income') }),
                 el('th', { className: 'col-amount', attrs: { scope: 'col' }, text: 'Spending' }),
                 el('th', { className: 'col-amount', attrs: { scope: 'col' }, text: 'Net' }),
                 el('th', { className: 'col-amount', attrs: { scope: 'col' }, text: 'Savings rate' })

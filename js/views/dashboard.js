@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 /**
  * Overview.
  *
@@ -109,7 +110,7 @@ function recentCard(state, refresh) {
 
   if (!rows.length) {
     return card({
-      title: 'Recent transactions',
+      title: t('Recent transactions'),
       body: emptyState({
         iconName: 'ledger',
         title: 'No transactions yet',
@@ -149,7 +150,7 @@ function recentCard(state, refresh) {
   }));
 
   return card({
-    title: 'Recent transactions',
+    title: t('Recent transactions'),
     actions: el('a', { className: 'link', href: buildHash('/transactions'), text: 'View all' }),
     body: list,
     flush: true
@@ -161,7 +162,7 @@ function upcomingCard(state, refresh) {
 
   if (!rows.length) {
     return card({
-      title: 'Upcoming payments',
+      title: t('Upcoming payments'),
       body: emptyState({
         iconName: 'calendar',
         title: 'Nothing due in the next 30 days',
@@ -201,7 +202,7 @@ function upcomingCard(state, refresh) {
   }));
 
   return card({
-    title: 'Upcoming payments',
+    title: t('Upcoming payments'),
     actions: el('a', { className: 'link', href: buildHash('/recurring'), text: 'Manage' }),
     body: list,
     flush: true
@@ -216,7 +217,7 @@ function budgetCard(state, refresh) {
 
   if (!rows.length) {
     return card({
-      title: 'Budget progress',
+      title: t('Budget progress'),
       body: emptyState({
         iconName: 'wallet',
         title: `No budgets for ${monthLabel(key)}`,
@@ -248,7 +249,7 @@ function budgetCard(state, refresh) {
   ])));
 
   return card({
-    title: 'Budget progress',
+    title: t('Budget progress'),
     actions: el('a', { className: 'link', href: buildHash('/budgets'), text: 'All budgets' }),
     body: [
       el('p', {
@@ -293,7 +294,7 @@ function healthCard(state, series) {
   ];
 
   return card({
-    title: 'Financial health',
+    title: t('Financial health'),
     body: el('div', { className: 'health' }, items.map((item) => el('div', { className: 'health__item' }, [
       el('div', { className: 'health__top' }, [
         el('span', { className: 'health__name', text: item.name }),
@@ -357,7 +358,7 @@ export function render({ state, refresh, isMobile }) {
         note: [el('span', { className: 'text-3', text: `Across ${balance.accounts.length} ${balance.accounts.length === 1 ? 'account' : 'accounts'}` })]
       }),
       statTile({
-        label: 'Income',
+        label: t('Income'),
         value: formatMoney(totals.income, currency),
         valueClass: 'dash-stat__value--in',
         note: deltaNote(totals.income, previous.income, currency)
@@ -383,8 +384,8 @@ export function render({ state, refresh, isMobile }) {
     /* ---- Cashflow + breakdown ---- */
     el('div', { className: 'grid grid--split' }, [
       card({
-        title: 'Cashflow',
-        actions: el('a', { className: 'link', href: buildHash('/analytics'), text: 'Analytics' }),
+        title: t('Cashflow'),
+        actions: el('a', { className: 'link', href: buildHash('/analytics'), text: t('Analytics') }),
         body: cashflowChart({
           series,
           currency,
@@ -394,7 +395,7 @@ export function render({ state, refresh, isMobile }) {
         })
       }),
       card({
-        title: 'Spending breakdown',
+        title: t('Spending breakdown'),
         body: breakdown.rows.length
           ? el('div', { className: 'breakdown' }, [
               donutChart({

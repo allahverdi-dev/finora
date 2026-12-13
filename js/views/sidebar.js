@@ -7,6 +7,7 @@
  * tab" — a set of click-handling buttons would lose all of that.
  */
 
+import { t } from '../i18n.js';
 import { NAV_ITEMS } from '../config.js';
 import { el, icon, clear } from '../ui.js';
 import { buildHash } from '../router.js';
@@ -41,7 +42,7 @@ export function createChrome({ onThemeChange }) {
       attrs: { 'data-route': item.route }
     }, [
       icon(item.icon, { size: 18 }),
-      el('span', { text: item.label })
+      el('span', { text: t(item.label) })
     ]);
 
     links.set(item.route, link);
@@ -60,7 +61,7 @@ export function createChrome({ onThemeChange }) {
       attrs: { 'data-route': item.route }
     }, [
       icon(item.icon, { size: 20 }),
-      el('span', { text: item.short })
+      el('span', { text: t(item.short) })
     ]);
     tabs.set(item.route, tab);
     tabbar.appendChild(tab);
@@ -137,8 +138,8 @@ export function createChrome({ onThemeChange }) {
     }
 
     const item = NAV_ITEMS.find((entry) => entry.route === route);
-    titleNode.textContent = item ? item.label : 'Finora';
-    document.title = item && item.route !== '/' ? `${item.label} · Finora` : 'Finora';
+    titleNode.textContent = item ? t(item.label) : 'Finora';
+    document.title = item && item.route !== '/' ? `${t(item.label)} · Finora` : 'Finora';
   }
 
   /* ---------- Profile ---------- */
@@ -155,5 +156,12 @@ export function createChrome({ onThemeChange }) {
     profileAvatar.textContent = initials || '·';
   }
 
-  return { setActiveRoute, setThemeMode, setProfile, closeDrawer: () => setDrawer(false) };
+  function setLanguage(){
+    for(const item of NAV_ITEMS){const link=links.get(item.route),tab=tabs.get(item.route);if(link)link.querySelector('span').textContent=t(item.label);if(tab)tab.querySelector('span').textContent=t(item.short);}
+    for(const [selector,key] of [['#nav-group-menu','Menu'],['#nav-group-tools','Tools'],['.profile__note','Local data only'],['#topbar-add span','Add transaction']]){const node=document.querySelector(selector);if(node)node.textContent=t(key);}
+    for(const node of themeButtons)node.textContent=t({system:'System',light:'Light',dark:'Dark'}[node.dataset.themeMode]);
+    document.getElementById('global-search').placeholder=t('Search transactions');
+    openButton.setAttribute('aria-label',t('Open navigation'));closeButton.setAttribute('aria-label',t('Close navigation'));
+  }
+  return { setActiveRoute, setThemeMode, setProfile, setLanguage, closeDrawer: () => setDrawer(false) };
 }

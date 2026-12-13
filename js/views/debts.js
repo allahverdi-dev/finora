@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import {el,card,button,toast,confirmDialog} from '../ui.js';
 import {saveDebt,deleteDebt,netWorthByCurrency} from '../finance.js';
 import {CURRENCY_CODES} from '../config.js';
@@ -23,8 +24,8 @@ function debtForm(state,debt=null){
 export function render({state}){
   const rows=netWorthByCurrency(state);
   return el('div',{className:'stack'},[
-    el('header',{className:'page-head'},[el('div',{className:'page-head__text'},[el('h1',{className:'page-head__title',text:'Debts & net worth'}),el('p',{className:'page-head__sub',text:'Track outstanding principal separately from cash transactions. Update balances after repayment; no cash movement is created automatically.'})])]),
-    card({title:'Net worth by currency',body:[el('p',{className:'text-sm text-2',text:'Account balances plus receivables minus debts. Do not add a debt already represented as a negative account balance; no exchange rates are assumed.'}),...rows.map(r=>el('div',{className:'finance-entry'},[el('strong',{text:r.currency}),el('span',{text:'Accounts '+formatMoney(r.accountBalance,r.currency)}),el('span',{text:'Owed '+formatMoney(r.owed,r.currency)}),el('span',{text:'Receivable '+formatMoney(r.receivable,r.currency)}),el('strong',{text:'Net '+formatMoney(r.net,r.currency)})]))]}),
+    el('header',{className:'page-head'},[el('div',{className:'page-head__text'},[el('h1',{className:'page-head__title',text:t('Debts & net worth')}),el('p',{className:'page-head__sub',text:'Track outstanding principal separately from cash transactions. Update balances after repayment; no cash movement is created automatically.'})])]),
+    card({title:t('Net worth by currency'),body:[el('p',{className:'text-sm text-2',text:'Account balances plus receivables minus debts. Do not add a debt already represented as a negative account balance; no exchange rates are assumed.'}),...rows.map(r=>el('div',{className:'finance-entry'},[el('strong',{text:r.currency}),el('span',{text:'Accounts '+formatMoney(r.accountBalance,r.currency)}),el('span',{text:'Owed '+formatMoney(r.owed,r.currency)}),el('span',{text:'Receivable '+formatMoney(r.receivable,r.currency)}),el('strong',{text:'Net '+formatMoney(r.net,r.currency)})]))]}),
     card({title:'Add debt or receivable',body:debtForm(state)}),
     card({title:'Outstanding records',body:(state.debts||[]).length?(state.debts||[]).map(d=>el('div',{className:'finance-panel'},[
       el('div',{className:'finance-entry'},[el('strong',{text:d.title}),el('span',{text:(d.kind==='owed'?'I owe ':'Owed to me ')+formatMoney(d.remaining,d.currency)}),el('span',{text:d.dueDate||'No due date'}),

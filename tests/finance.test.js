@@ -95,3 +95,10 @@ describe('FX and debt records',()=>{
     expect(readBackup(JSON.stringify(buildBackup(getState()))).state.debts).toHaveLength(2);
   });
 });
+
+describe('localization',()=>{
+  test('language survives normalization and unknown language falls back',()=>{
+    const s=state();s.preferences.language='az';expect(normalizeState(s).state.preferences.language).toBe('az');
+    s.preferences.language='unknown';expect(normalizeState(s).state.preferences.language).toBe('en');
+  });
+});

@@ -7,6 +7,7 @@
  * UTC midnight and shift a day backwards west of Greenwich, so we never do.
  */
 
+import { locale } from './i18n.js';
 import { CURRENCIES } from './config.js';
 
 /* ============================================================
@@ -150,7 +151,7 @@ export function formatMoneyCompact(amount, currency = 'USD') {
 
 export function formatNumber(value, decimals = 0) {
   const number = Number.isFinite(value) ? value : 0;
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(locale(), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
   }).format(number);
@@ -159,7 +160,7 @@ export function formatNumber(value, decimals = 0) {
 /** `ratio` is a fraction: 0.615 -> "61.5%". */
 export function formatPercent(ratio, decimals = 1) {
   const value = Number.isFinite(ratio) ? ratio : 0;
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(locale(), {
     style: 'percent',
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals
@@ -290,7 +291,7 @@ export function monthRangeKeys(endKey, count) {
 export function monthLabel(key, { long = false } = {}) {
   if (!isValidMonthKey(key)) return '';
   const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1);
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale(), {
     month: long ? 'long' : 'short',
     year: 'numeric'
   }).format(date);
@@ -299,13 +300,13 @@ export function monthLabel(key, { long = false } = {}) {
 export function monthShortLabel(key) {
   if (!isValidMonthKey(key)) return '';
   const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1);
-  return new Intl.DateTimeFormat(undefined, { month: 'short' }).format(date);
+  return new Intl.DateTimeFormat(locale(), { month: 'short' }).format(date);
 }
 
 export function formatDate(iso, { withYear = false } = {}) {
   const date = parseISODate(iso);
   if (!date) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale(), {
     day: 'numeric',
     month: 'short',
     ...(withYear ? { year: 'numeric' } : {})
@@ -315,7 +316,7 @@ export function formatDate(iso, { withYear = false } = {}) {
 export function formatFullDate(iso) {
   const date = parseISODate(iso);
   if (!date) return '—';
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale(), {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
   }).format(date);
 }

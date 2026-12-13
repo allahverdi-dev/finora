@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { el, card, clear, append } from '../ui.js';
 import { forecast, loanSchedule, emergencyFund } from '../finance.js';
 import { formatMoney, todayISO } from '../utils.js';
@@ -30,7 +31,7 @@ function loanPanel(currency) {
     ]);
   };
   [principal,annual,months].forEach(f=>f.control.addEventListener('input',update));update();
-  return card({title:'Loan calculator',body:[el('div',{className:'finance-fields'},[principal.node,annual.node,months.node]),
+  return card({title:t('Loan calculator'),body:[el('div',{className:'finance-fields'},[principal.node,annual.node,months.node]),
     el('p',{className:'text-sm text-2',text:'Estimate for fixed-rate monthly repayments; excludes fees, insurance and lender-specific rounding. Does not create a debt or transaction.'}),out]});
 }
 function emergencyPanel(currency) {
@@ -46,7 +47,7 @@ function emergencyPanel(currency) {
       el('p',{text:result.monthsCovered===null?'Months covered: not applicable':'Months covered: '+result.monthsCovered.toFixed(1)})]);
   };
   [expenses,months,saved].forEach(f=>f.control.addEventListener('input',update));update();
-  return card({title:'Emergency fund planner',body:[el('div',{className:'finance-fields'},[expenses.node,months.node,saved.node]),out]});
+  return card({title:t('Emergency fund planner'),body:[el('div',{className:'finance-fields'},[expenses.node,months.node,saved.node]),out]});
 }
 export function render({ state }) {
   const currency = state.preferences.currency;
@@ -64,7 +65,7 @@ export function render({ state }) {
     clear(output);
     append(output,[
       el('div',{className:'grid grid--kpi'},[stat('Starting balance',data.opening),stat('Projected balance',data.closing),stat('Lowest projected balance',data.lowest)]),
-      card({title:'Financial calendar',body:data.rows.length?data.rows.map(row=>el('div',{className:'finance-entry'},[
+      card({title:t('Financial calendar'),body:data.rows.length?data.rows.map(row=>el('div',{className:'finance-entry'},[
         el('div',{},[el('strong',{text:row.title}),el('p',{className:'text-sm text-2',text:row.date+' · '+row.source})]),
         el('span',{className:'num',text:formatMoney(row.amount,currency,{signed:true})}),
         el('span',{className:'num',text:'Balance: '+formatMoney(row.balance,currency)})
@@ -75,10 +76,10 @@ export function render({ state }) {
   return el('div',{className:'stack'},[
     el('header',{className:'page-head'},[el('div',{className:'page-head__text'},[
       el('p',{className:'page-head__eyebrow',text:'Smart planning'}),
-      el('h1',{className:'page-head__title',text:'Cashflow forecast'}),
+      el('h1',{className:'page-head__title',text:t('Cashflow forecast')}),
       el('p',{className:'page-head__sub',text:'Estimate future balances from recorded and scheduled activity. This is a scenario, not a prediction or financial advice.'})
     ])]),
-    card({title:'Scenario lab',body:[
+    card({title:t('Scenario lab'),body:[
       el('div',{className:'finance-fields'},[
         el('label',{className:'finora-field'},[el('span',{text:'Forecast period'}),horizon]),
         el('label',{className:'finora-field'},[el('span',{text:'Extra income or expense every 30 days ('+currency+')'}),adjustment])
