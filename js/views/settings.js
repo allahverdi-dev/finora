@@ -27,7 +27,7 @@ import {
 } from '../import-export.js';
 import { addTransactions } from '../transactions.js';
 import { CURRENCIES, CURRENCY_CODES } from '../config.js';
-import { formatMoney, formatNumber } from '../utils.js';
+import { formatMoney, formatNumber, todayISO } from '../utils.js';
 
 /* ============================================================
    Building blocks
@@ -308,6 +308,9 @@ function profilePanel(state, refresh) {
   });
 }
 
+function recordBackupExport(){
+  commit(s=>({...s,preferences:{...s.preferences,lastBackupDate:todayISO()}}));
+}
 function generalPanel(state, refresh) {
   return card({
     title: t('General'),
@@ -318,6 +321,13 @@ function generalPanel(state, refresh) {
         description: 'Beta translations cover navigation and selected controls; remaining text stays English.',
         control: labelledSelect(t('Language'), LANGUAGES, state.preferences.language || 'en', value=>{
           commit(s=>({...s,preferences:{...s.preferences,language:value}}));refresh();
+        })
+      }),
+      settingRow({
+        name: 'In-app reminders',
+        description: 'Show upcoming payments and monthly backup reminders on the overview while Finora is open. No background or push alerts.',
+        control: labelledSelect('In-app reminders',[{value:'off',label:'Off'},{value:'on',label:'On'}],state.preferences.reminders?'on':'off',value=>{
+          commit(s=>({...s,preferences:{...s.preferences,reminders:value==='on'}}));refresh();
         })
       }),
       settingRow({
@@ -439,7 +449,7 @@ function encryptedBackupPanel(refresh) {
       await flush();
       const encrypted=await encryptBackup(JSON.stringify(buildBackup(getState())),password.value);
       downloadFile(exportFilename('finora'),encrypted,'application/json');
-      password.value='';confirm.value='';message.textContent='Encrypted backup downloaded.';
+      password.value='';confirm.value='';recordBackupExport();toast('Encrypted backup download initiated.');
     }catch(error){message.textContent=error.message}
     finally{exportButton.disabled=false}
   }});
@@ -471,14 +481,15 @@ function dataPanel(state, refresh) {
   const rows = [
     settingRow({
       name: 'Export JSON backup',
-      description: 'Everything: transactions, budgets, recurring items, goals and settings.',
+      description: 'Everything: transactions, transfers, debts, budgets, recurring items, goals and settings.',
       control: button('Export JSON', {
         variant: 'secondary',
         iconName: 'download',
         onClick: async () => {
           await flush();
           downloadFile(exportFilename('json'), JSON.stringify(buildBackup(getState()), null, 2), 'application/json');
-          toast('Backup downloaded.');
+          recordBackupExport();
+          toast('Backup download initiated.');
         }
       })
     }),
@@ -530,7 +541,7 @@ function dataPanel(state, refresh) {
         onClick: async () => {
           const confirmed = await confirmDialog({
             title: 'Replace everything with demo data?',
-            message: 'Your current transactions, budgets, recurring items and goals will be deleted and replaced with sample data.',
+            message: 'Your current transactions, transfers, debts, budgets, recurring items and goals will be deleted and replaced with sample data.',
             confirmLabel: 'Load demo data',
             danger: true
           });

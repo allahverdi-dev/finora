@@ -198,7 +198,7 @@ export function button(label, { variant = 'secondary', iconName = null, onClick,
     on: onClick ? { click: onClick } : {}
   }, [
     iconName ? icon(iconName, { size: small ? 15 : 17 }) : null,
-    el('span', { text: label })
+    el('span', { text: t(label) })
   ]);
 }
 

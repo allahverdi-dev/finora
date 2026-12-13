@@ -557,7 +557,7 @@ finora/
 
 ## State Model
 
-This development branch uses schema version 4, adding same-currency transfers and recurring anchor days.
+This development branch uses schema version 5, adding transfers (including user-entered FX amounts), debt records, recurring anchor days and additional preferences. See [ROADMAP.md](ROADMAP.md) for remaining limitations.
 
 A simplified representation:
 
@@ -1056,15 +1056,15 @@ Totals are not silently converted using invented or stale rates.
 
 ### Transfer limitations
 
-Same-currency transfers are recorded separately from income and expense transactions. Cross-currency transfers are not implemented. JSON backups retain transfers; transaction CSV exports do not include transfers.
+Transfers are recorded separately from income and expense transactions. For currency exchange, enter both actual amounts; Finora does not fetch rates. JSON backups retain transfers and debts; transaction CSV exports do not include them.
 
-### English interface
+### Localization beta
 
-The current UI ships in English.
+English is the complete interface. Azerbaijani, Turkish and Russian translate navigation and selected controls; other strings fall back to English.
 
-### No recurring end dates
+### Recurring schedule limitations
 
-Recurring items currently focus on active/paused state and occurrence generation rather than scheduled termination dates.
+Optional end dates are supported. Custom intervals, missed payment reconciliation and reliable background notifications remain future work.
 
 ### Local data can be cleared
 

@@ -1,5 +1,5 @@
 /* Versioned same-origin application shell only. No personal data. */
-const CACHE = 'finora-shell-v1.1-draft7';
+const CACHE = 'finora-shell-v1.1-draft8';
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest",

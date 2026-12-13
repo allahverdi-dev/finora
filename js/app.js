@@ -14,7 +14,8 @@ import { createRouter, buildHash } from './router.js';
 import { createChrome } from './views/sidebar.js';
 import { el, render, notice, toast, announce, button, clear, append } from './ui.js';
 import { THEME_MIRROR_KEY } from './config.js';
-import { debounce } from './utils.js';
+import { debounce, todayISO, daysBetween } from './utils.js';
+import { upcomingPayments } from './recurring.js';
 
 import * as dashboardView from './views/dashboard.js';
 import * as transactionsView from './views/transactions.js';
@@ -240,6 +241,13 @@ async function boot() {
       ));
     }
 
+    if (currentRoute === '/' && getState().preferences.reminders) {
+      const state=getState(),today=todayISO();
+      const due=upcomingPayments(state,7,today).filter(row=>!row.paid);
+      if(due.length)messages.push(notice(due.length+' scheduled payments or receipts in the next 7 days.',{variant:'info',title:'Payment reminder'}));
+      if(!state.preferences.lastBackupDate||daysBetween(state.preferences.lastBackupDate,today)>=30)
+        messages.push(notice('Export a backup from Settings → Data. Browser storage is not a backup.',{variant:'info',title:'Backup reminder'}));
+    }
     if (!messages.length) return null;
     return el('div', { className: 'stack mt-2', style: { marginBottom: 'var(--s-5)' } }, messages);
   }

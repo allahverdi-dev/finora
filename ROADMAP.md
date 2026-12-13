@@ -1,20 +1,24 @@
 # Finora roadmap
 
-This roadmap describes planned work, not completed releases.
+This is a development branch, not a released version.
 
-| Phase | Scope | Acceptance gate |
-| --- | --- | --- |
-| Financial core | Transfers, account lifecycle, categories, debt, recurring end dates, date and rounding correctness | Existing records preserved; balances reconcile |
-| Smart planning | Forecast, calendar, scenario lab, net worth, rollover, emergency fund | Explicit assumptions, currency separation and no double counting |
-| Mobile & privacy | PWA, offline reload, quick add, encrypted backups, recovery and print | Device QA; backup restore; no personal data leakage |
-| Global edition | AZ/EN/TR/RU first, translation infrastructure, locale/currency formats | Locale and accessibility tests; no invented exchange rates |
-| Community edition | Contributor docs, issue templates, releases, documentation, performance and accessibility | CI green; independent testing and real user feedback |
-| Optional next | User-controlled encrypted sync | User demand, threat model, recovery design and security review |
+## Implemented in the draft
+- Account CRUD, archival, custom categories and transfers with actual source/destination currency amounts.
+- Debt/receivable register with manually updated outstanding principal; net worth by currency.
+- Cashflow scenarios, calendar list, loan amortization estimator, emergency fund and explicit budget rollover.
+- Recurring anchor days, optional end dates and annual rounding fix.
+- Integer minor-unit aggregation for primary account balances, transaction totals, budget spending and period totals (persisted amounts are still decimal numbers).
+- CSV formula hardening and custom column mapping/date order.
+- PWA shell and encrypted backup import/export; user-initiated encrypted snapshot transfer between devices, not automatic sync.
+- Optional in-app payment/backup reminders and beta AZ/TR/RU translations with English fallback.
+- Community, security and contributor documentation.
 
-## Draft status
+## Remaining
+- Debt payment ledger with explicit principal/interest integration, advanced recurring schedules and reconciliation.
+- Complete translations and independent language review; more regional currencies and formats.
+- Full minor-unit schema migration and large-dataset performance evaluation.
+- Reliable background reminders, automated encrypted multi-device sync, and conflict handling.
+- Cross-browser and physical-device testing, formal accessibility assessment and independent security audit.
+- Real community feedback, releases and documentation improvements.
 
-This branch implements same-currency transfer CRUD, account create/edit/delete, custom category create/edit/delete, forecast/calendar/scenario view, recurring-date fixes, CSV formula protection, contributor documentation and offline shell groundwork, recurring end dates and password-encrypted backup import/export, loan repayment estimator, emergency fund planner and explicit budget rollover. It does not implement debt accounting, account archival, FX transfers, complete recurring lifecycle beyond end dates, net worth, localization, reliable background reminders, sync or a full browser/device QA matrix.
-
-## Community
-
-Use focused issues for actual user problems. Keep private financial information out of issues. Publish releases only after automated tests, migration checks, browser QA and maintainer review.
+See [SYNC_DESIGN.md](docs/SYNC_DESIGN.md) for the proposed sync threat model. Publish only after QA and maintainer review.

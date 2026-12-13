@@ -104,6 +104,8 @@ export const DEFAULT_PREFERENCES = {
   defaultAccountId: 'acc-current',
   theme: 'system',
   language: 'en',
+  reminders: false,
+  lastBackupDate: null,
   /** 1 = calendar month. Any other day starts the financial month there. */
   monthStartDay: 1,
   onboarded: false,

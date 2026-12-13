@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased — financial core and planning
+- Schema v5 debt/receivable register, per-currency net worth and actual-amount FX transfers.
+- Account archiving, minor-unit aggregation, custom CSV mapping and date order.
+- Beta AZ/TR/RU localization and in-app payment/backup reminders.
 - Loan amortization estimator, emergency fund planner and explicit budget rollover.
 - Same-currency transfers (create, edit, delete) and account management.
 - Custom categories and cashflow scenario planning with chronological financial calendar.

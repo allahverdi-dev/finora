@@ -582,6 +582,8 @@ function normalizePreferences(raw, accounts, hasData, report) {
     currency,
     defaultAccountId,
     language: cleanEnum(source.language, ['en','az','tr','ru'], 'en'),
+    reminders: cleanBoolean(source.reminders,false),
+    lastBackupDate: isValidISODate(source.lastBackupDate)?source.lastBackupDate:null,
     theme: cleanEnum(source.theme, ['system', 'light', 'dark'], DEFAULT_PREFERENCES.theme),
     monthStartDay,
     displayName,
