@@ -13,13 +13,13 @@ try{
   browser=await chromium.launch({headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   const page=await context.newPage(),errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack||e.message);});
   page.on('console',m=>{if(m.type()==='error'&&/\[finora\]/.test(m.text()))errors.push(m.text());});
   await page.goto(origin);
   await page.locator('#profile-name').fill('QA Test');
   await page.getByRole('button',{name:'Continue',exact:true}).click();
   await page.getByRole('button',{name:/Start empty/}).click();
-  await page.locator('#shell').waitFor({state:'visible'});
+  await page.locator('#shell').waitFor({state:'visible'}).catch(async error=>{console.error('Onboarding diagnostics',await page.evaluate(()=>({body:document.body.innerText.slice(0,2000),shellHidden:document.querySelector('#shell')?.hidden,host:!!document.querySelector('#onboarding-host'),shellDisplay:getComputedStyle(document.querySelector('#shell')).display})),errors);throw error;});
   const navigate=async(route)=>{
     await page.evaluate(route=>{location.hash=route},route);
     await page.waitForFunction(route=>location.hash===route,route);
