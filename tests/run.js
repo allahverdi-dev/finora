@@ -10,6 +10,7 @@ import './profile.test.js';
 import './schema.test.js';
 import './domain.test.js';
 import './io.test.js';
+import './finance.test.js';
 
 import { run } from './harness.js';
 

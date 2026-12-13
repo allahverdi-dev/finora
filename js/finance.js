@@ -1,0 +1,116 @@
+import { commit, getState } from './store.js';
+import { ACCOUNT_TYPES, CURRENCIES } from './config.js';
+import { uid, roundMoney, isValidISODate, todayISO, addDays } from './utils.js';
+import { balancesByCurrency } from './accounts.js';
+import { upcomingPayments } from './recurring.js';
+import { categoryInUse } from './categories.js';
+
+const MAX = 1e12;
+function amount(value, signed = false) {
+  if (value === '' || value === null || value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || Math.abs(n) > MAX) return null;
+  const rounded = roundMoney(n);
+  return signed || rounded > 0 ? rounded : null;
+}
+function label(value, max) {
+  return typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
+}
+export function validateTransfer(input, state) {
+  const from = state.accounts.find(a => a.id === input.fromAccountId);
+  const to = state.accounts.find(a => a.id === input.toAccountId);
+  const value = amount(input.amount);
+  if (!from || !to || from.id === to.id) return { ok: false, error: 'Choose two different accounts.' };
+  if (from.currency !== to.currency) return { ok: false, error: 'Only same-currency transfers are supported.' };
+  if (value === null || !isValidISODate(input.date)) return { ok: false, error: 'Enter a positive amount and valid date.' };
+  return { ok: true, value: { fromAccountId: from.id, toAccountId: to.id, currency: from.currency,
+    amount: value, date: input.date, notes: label(input.notes, 500) } };
+}
+export function saveTransfer(input, id = null) {
+  const state = getState();
+  const result = validateTransfer(input, state);
+  if (!result.ok) return result;
+  const old = (state.transfers || []).find(t => t.id === id);
+  if (id && !old) return { ok: false, error: 'Transfer not found.' };
+  const value = { ...result.value, id: old?.id || uid('trf'), createdAt: old?.createdAt || new Date().toISOString() };
+  commit(s => ({ ...s, transfers: old ? s.transfers.map(t => t.id === id ? value : t) : [...(s.transfers || []), value] }));
+  return { ok: true, value };
+}
+export const addTransfer = input => saveTransfer(input);
+export function deleteTransfer(id) {
+  commit(state => ({ ...state, transfers: (state.transfers || []).filter(t => t.id !== id) }));
+  return { ok: true };
+}
+export function accountInUse(state, id) {
+  return state.transactions.some(t => t.accountId === id)
+    || state.recurringItems.some(t => t.accountId === id)
+    || (state.transfers || []).some(t => t.fromAccountId === id || t.toAccountId === id);
+}
+export function saveAccount(input, id = null) {
+  const state = getState();
+  const previous = state.accounts.find(a => a.id === id);
+  const name = label(input.name, 60);
+  const openingBalance = amount(input.openingBalance, true);
+  if (!name || !ACCOUNT_TYPES.includes(input.type) || !Object.hasOwn(CURRENCIES, input.currency) || openingBalance === null)
+    return { ok: false, error: 'Enter a valid account name, type, currency and opening balance.' };
+  if (id && !previous) return { ok: false, error: 'Account no longer exists.' };
+  if (previous && previous.currency !== input.currency && accountInUse(state, id))
+    return { ok: false, error: 'Currency cannot change after an account has activity.' };
+  const value = { id: previous?.id || uid('acc'), name, type: input.type, currency: input.currency, openingBalance };
+  commit(s => ({ ...s, accounts: previous ? s.accounts.map(a => a.id === id ? value : a) : [...s.accounts, value] }));
+  return { ok: true, value };
+}
+export function deleteAccount(id) {
+  const state = getState();
+  if (state.accounts.length <= 1 || accountInUse(state, id))
+    return { ok: false, error: 'Keep at least one account. Accounts with activity cannot be deleted.' };
+  const accounts = state.accounts.filter(a => a.id !== id);
+  commit(s => ({ ...s, accounts, preferences: { ...s.preferences,
+    defaultAccountId: s.preferences.defaultAccountId === id ? accounts[0].id : s.preferences.defaultAccountId } }));
+  return { ok: true };
+}
+export function saveCategory(input, id = null) {
+  const name = label(input.name, 40);
+  if (!name || !['income', 'expense'].includes(input.kind)) return { ok: false, error: 'Enter a category name and type.' };
+  const state = getState(), old = state.categories.find(c => c.id === id);
+  if (id && !old) return { ok: false, error: 'Category not found.' };
+  if (old && old.kind !== input.kind && categoryInUse(state,id)) return { ok:false,error:'Cannot change the type of a category in use.' };
+  if (state.categories.some(c => c.id !== id && c.kind === input.kind && c.name.toLowerCase() === name.toLowerCase()))
+    return { ok: false, error: 'This category already exists.' };
+  const color = Math.min(8, Math.max(1, Math.trunc(Number(input.color)) || 8));
+  const value = { id: old?.id || uid('cat'), name, kind: input.kind, color, icon: old?.icon || 'dots' };
+  commit(s => ({ ...s, categories: old ? s.categories.map(c=>c.id===id?value:c) : [...s.categories, value] }));
+  return { ok: true, value };
+}
+export const addCategory = input => saveCategory(input);
+export function deleteCategory(id) {
+  const state = getState();
+  const category = state.categories.find(c => c.id === id);
+  if (!category || categoryInUse(state, id) || state.categories.filter(c => c.kind === category.kind).length <= 1)
+    return { ok: false, error: 'Keep one category of each type. Categories in use cannot be deleted.' };
+  commit(s => ({ ...s, categories: s.categories.filter(c => c.id !== id) }));
+  return { ok: true };
+}
+export function forecast(state, { currency = state.preferences.currency, from = todayISO(), days = 90, extraMonthly = 0 } = {}) {
+  const horizon = Math.min(366, Math.max(1, Math.trunc(days) || 90));
+  const end = addDays(from, horizon);
+  const opening = balancesByCurrency(state, from).get(currency)?.total || 0;
+  const future = upcomingPayments(state, horizon, from).filter(row => !row.paid && row.item.currency === currency);
+  const posted = state.transactions.filter(t => t.currency === currency && t.date > from && t.date <= end &&
+    state.accounts.some(a => a.id === t.accountId && a.currency === currency));
+  const events = [...future.map(row => ({ date: row.date, title: row.item.title,
+    amount: row.item.type === 'income' ? row.item.amount : -row.item.amount, source: 'Scheduled' })),
+    ...posted.map(t => ({ date: t.date, title: t.title, amount: t.type === 'income' ? t.amount : -t.amount, source: 'Recorded' }))];
+  const adjustment = Number.isFinite(extraMonthly) ? roundMoney(extraMonthly) : 0;
+  if (adjustment) for (let day = 30; day <= horizon; day += 30)
+    events.push({ date: addDays(from, day), title: 'Scenario adjustment', amount: adjustment, source: 'Scenario' });
+  events.sort((a,b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  let balance = opening;
+  let lowest = opening;
+  const rows = events.map(event => {
+    balance = roundMoney(balance + event.amount);
+    lowest = Math.min(lowest, balance);
+    return { ...event, balance };
+  });
+  return { opening, closing: balance, lowest, currency, from, end, rows };
+}

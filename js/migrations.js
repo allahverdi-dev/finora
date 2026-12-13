@@ -60,7 +60,8 @@ function v2ToV3(state) {
 /** Keyed by the version being upgraded *from*. */
 const STEPS = {
   1: v1ToV2,
-  2: v2ToV3
+  2: v2ToV3,
+  3: (state) => ({ ...state, transfers: Array.isArray(state.transfers) ? state.transfers : [] })
 };
 
 /**

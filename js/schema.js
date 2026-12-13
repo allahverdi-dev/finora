@@ -53,6 +53,7 @@ export function createEmptyState() {
   return {
     schemaVersion: SCHEMA_VERSION,
     transactions: [],
+    transfers: [],
     categories: deepClone(DEFAULT_CATEGORIES),
     accounts: deepClone(DEFAULT_ACCOUNTS),
     budgets: [],
@@ -453,6 +454,29 @@ function normalizeRecurring(raw, report, context) {
   return items;
 }
 
+function normalizeTransfers(raw, report, accounts) {
+  const index = new Map(accounts.map(a => [a.id, a]));
+  const seen = new Set();
+  const transfers = [];
+  let dropped = 0;
+  for (const entry of toArray(raw)) {
+    if (!isPlainObject(entry)) { dropped++; continue; }
+    const from = index.get(entry.fromAccountId);
+    const to = index.get(entry.toAccountId);
+    const amount = cleanStrictPositiveAmount(entry.amount);
+    if (!from || !to || from.id === to.id || from.currency !== to.currency ||
+        amount === null || !isValidISODate(entry.date)) { dropped++; continue; }
+    let id = cleanId(entry.id, 'trf');
+    if (seen.has(id)) id = uid('trf');
+    seen.add(id);
+    transfers.push({ id, fromAccountId: from.id, toAccountId: to.id, currency: from.currency,
+      amount, date: entry.date, notes: cleanString(entry.notes, { max: MAX_NOTES }),
+      createdAt: cleanTimestamp(entry.createdAt) });
+  }
+  note(report, 'dropped', 'Transfers with invalid amounts, dates or account references were removed.', dropped);
+  return transfers;
+}
+
 function normalizeGoals(raw, report) {
   const seen = new Set();
   const goals = [];
@@ -584,12 +608,13 @@ export function normalizeState(raw) {
   const context = { categories, accounts, fallbackCurrency: preliminaryCurrency };
 
   const transactions = normalizeTransactions(migrated.transactions, report, context);
+  const transfers = normalizeTransfers(migrated.transfers, report, accounts);
   const recurringItems = normalizeRecurring(migrated.recurringItems, report, context);
   const budgets = normalizeBudgets(migrated.budgets, report, categories);
   const goals = normalizeGoals(migrated.goals, report);
 
   const hasData = Boolean(
-    transactions.length || budgets.length || recurringItems.length || goals.length
+    transactions.length || transfers.length || budgets.length || recurringItems.length || goals.length
   );
   const preferences = normalizePreferences(migrated.preferences, accounts, hasData, report);
 
@@ -603,6 +628,7 @@ export function normalizeState(raw) {
   const state = {
     schemaVersion: SCHEMA_VERSION,
     transactions,
+    transfers,
     categories,
     accounts,
     budgets,

@@ -47,6 +47,11 @@ export function accountBalance(state, accountId, untilISO = null) {
     if (tx.currency !== account.currency) continue;
     balance += tx.type === 'income' ? tx.amount : -tx.amount;
   }
+  for (const transfer of state.transfers || []) {
+    if (transfer.currency !== account.currency || (untilISO && transfer.date > untilISO)) continue;
+    if (transfer.fromAccountId === accountId) balance -= transfer.amount;
+    if (transfer.toAccountId === accountId) balance += transfer.amount;
+  }
   return roundMoney(balance);
 }
 
