@@ -40,9 +40,10 @@ try{
   await create.getByLabel('Opening balance',{exact:true}).fill('100');
   await create.getByRole('button',{name:'Create account',exact:true}).click();
   await page.getByRole('heading',{name:'QA Wallet',exact:true}).waitFor();
+  console.log('PASS account creation');
   const transfer=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Record a transfer',exact:true})});
-  await transfer.getByLabel('From account',{exact:true}).selectOption({label:'QA Wallet (USD)'});
-  await transfer.getByLabel('To account',{exact:true}).selectOption({label:'Everyday account (USD)'});
+  await transfer.getByRole('combobox',{name:'From account',exact:true}).selectOption({label:'QA Wallet (USD)'});
+  await transfer.getByRole('combobox',{name:'To account',exact:true}).selectOption({label:'Everyday account (USD)'});
   await transfer.getByLabel('Amount',{exact:true}).fill('20');
   await transfer.getByRole('button',{name:'Save transfer',exact:true}).click();
   await page.getByText('QA Wallet → Everyday account',{exact:true}).waitFor();

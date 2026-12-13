@@ -5,13 +5,13 @@ import { accountBalance } from '../accounts.js';
 import { saveAccount, deleteAccount, setAccountArchived, saveTransfer, deleteTransfer, saveCategory, deleteCategory } from '../finance.js';
 import { formatMoney, todayISO } from '../utils.js';
 function input(label, props) {
-  const control = el('input', { className: 'finora-control', ...props });
-  return { control, node: el('label', { className: 'finora-field' }, [el('span', { text: label }), control]) };
+  const control = el('input', { className: 'finora-control', ...props, attrs: { ...props.attrs, 'aria-label': t(label) } });
+  return { control, node: el('label', { className: 'finora-field' }, [el('span', { text: t(label) }), control]) };
 }
 function choice(label, options, selected) {
-  const control = el('select', { className: 'finora-control' }, options.map(o => el('option', { value: o.value, text: o.label })));
+  const control = el('select', { className: 'finora-control', attrs: { 'aria-label': t(label) } }, options.map(o => el('option', { value: o.value, text: o.label })));
   control.value = selected ?? options[0]?.value ?? '';
-  return { control, node: el('label', { className: 'finora-field' }, [el('span', { text: label }), control]) };
+  return { control, node: el('label', { className: 'finora-field' }, [el('span', { text: t(label) }), control]) };
 }
 function submitForm(fields, title, action) {
   const error = el('p', { className: 'text-sm', attrs: { role: 'alert' } });

@@ -5,7 +5,7 @@ import {CURRENCY_CODES} from '../config.js';
 import {formatMoney,todayISO} from '../utils.js';
 function debtForm(state,debt=null){
   function field(title,tag,props,options=[]){
-    const control=el(tag,{className:'finora-control',...props},options.map(o=>el('option',{value:o.value,text:o.label})));
+    const control=el(tag,{className:'finora-control',...props,attrs:{...props.attrs,'aria-label':title}},options.map(o=>el('option',{value:o.value,text:o.label})));
     if(props.value!=null)control.value=props.value;
     return {control,node:el('label',{className:'finora-field'},[el('span',{text:title}),control])};
   }
@@ -28,7 +28,7 @@ function paymentForm(state,debt){
   const principal=el('input',{className:'finora-control',type:'number',min:'0',max:String(debt.remaining),step:'0.01',required:true,value:String(debt.remaining)});
   const interest=el('input',{className:'finora-control',type:'number',min:'0',step:'0.01',required:true,value:'0'});
   const date=el('input',{className:'finora-control',type:'date',max:todayISO(),required:true,value:todayISO()});
-  const field=(name,node)=>el('label',{className:'finora-field'},[el('span',{text:name}),node]);
+  const field=(name,node)=>{node.setAttribute('aria-label',name);return el('label',{className:'finora-field'},[el('span',{text:name}),node]);};
   const error=el('p',{attrs:{role:'alert'}});
   return el('form',{className:'stack',on:{submit:e=>{e.preventDefault();const result=recordDebtPayment(debt.id,{accountId:account.value,principal:principal.value,interest:interest.value,date:date.value});if(result.ok)toast('Payment recorded.');else error.textContent=result.error;}}},[
     el('p',{className:'text-sm text-2',text:'Records real cash movement and reduces outstanding principal. Do not duplicate a payment already entered in transactions. Only interest counts as income or expense.'}),
