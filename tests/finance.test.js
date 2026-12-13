@@ -1,7 +1,7 @@
 import { describe,test,expect } from './harness.js';
 import { createEmptyState, normalizeState } from '../js/schema.js';
 import { replaceState,getState } from '../js/store.js';
-import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund, saveDebt, netWorthByCurrency } from '../js/finance.js';
+import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund, saveDebt, netWorthByCurrency, setAccountArchived } from '../js/finance.js';
 import { rolloverBudgets } from '../js/budgets.js';
 import { accountBalance } from '../js/accounts.js';
 import { totalsFor } from '../js/transactions.js';
@@ -100,5 +100,20 @@ describe('localization',()=>{
   test('language survives normalization and unknown language falls back',()=>{
     const s=state();s.preferences.language='az';expect(normalizeState(s).state.preferences.language).toBe('az');
     s.preferences.language='unknown';expect(normalizeState(s).state.preferences.language).toBe('en');
+  });
+});
+
+describe('archival and minor-unit aggregation',()=>{
+  test('archive preserves historical balances and switches default account',()=>{
+    replaceState(state());addTransfer({fromAccountId:'a',toAccountId:'b',amount:20,date:'2026-01-01'});
+    expect(setAccountArchived('a',true).ok).toBe(true);
+    expect(getState().preferences.defaultAccountId).toBe('b');
+    expect(accountBalance(getState(),'a')).toBe(480);
+    expect(setAccountArchived('b',true).ok).toBe(false);
+    expect(readBackup(JSON.stringify(buildBackup(getState()))).state.accounts[0].archived).toBe(true);
+  });
+  test('minor-unit totals reconcile repeated fractional amounts',()=>{
+    const tx=Array.from({length:10000},()=>({currency:'AZN',type:'expense',amount:0.01}));
+    expect(totalsFor(tx,'AZN').expenses).toBe(100);
   });
 });

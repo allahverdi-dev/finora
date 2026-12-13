@@ -12,6 +12,7 @@ import { TX_TYPES } from './config.js';
 import {
   uid,
   roundMoney,
+  toMinor, fromMinor,
   matchesQuery,
   normalizeText,
   isValidISODate,
@@ -133,8 +134,8 @@ export function transactionsForMonth(state, key) {
  *   count: number, excludedCount: number, excludedCurrencies: string[], currency: string}}
  */
 export function totalsFor(transactions, currency) {
-  let income = 0;
-  let expenses = 0;
+  let incomeMinor = 0n;
+  let expensesMinor = 0n;
   let count = 0;
   let excludedCount = 0;
   const excludedCurrencies = new Set();
@@ -146,13 +147,13 @@ export function totalsFor(transactions, currency) {
       continue;
     }
     count += 1;
-    if (tx.type === 'income') income += tx.amount;
-    else expenses += tx.amount;
+    if (tx.type === 'income') incomeMinor += toMinor(tx.amount);
+    else expensesMinor += toMinor(tx.amount);
   }
 
-  income = roundMoney(income);
-  expenses = roundMoney(expenses);
-  const net = roundMoney(income - expenses);
+  const income = fromMinor(incomeMinor);
+  const expenses = fromMinor(expensesMinor);
+  const net = fromMinor(incomeMinor-expensesMinor);
 
   return {
     income,
@@ -178,17 +179,18 @@ export function monthlyTotals(state, key) {
 export function categoryBreakdown(state, transactions, { type = 'expense', limit = 0 } = {}) {
   const currency = state.preferences.currency;
   const totals = new Map();
-  let grandTotal = 0;
+  let grandMinor = 0n;
 
   for (const tx of transactions) {
     if (tx.type !== type || tx.currency !== currency) continue;
-    totals.set(tx.categoryId, roundMoney((totals.get(tx.categoryId) || 0) + tx.amount));
-    grandTotal += tx.amount;
+    totals.set(tx.categoryId, (totals.get(tx.categoryId) || 0n) + toMinor(tx.amount));
+    grandMinor += toMinor(tx.amount);
   }
-  grandTotal = roundMoney(grandTotal);
+  const grandTotal = fromMinor(grandMinor);
 
   const rows = [...totals.entries()]
-    .map(([categoryId, amount]) => {
+    .map(([categoryId, minor]) => {
+      const amount=fromMinor(minor);
       const category = getCategory(state, categoryId);
       return {
         categoryId,
@@ -241,15 +243,15 @@ export function groupByDate(list) {
 export function spentInCategory(state, categoryId, key) {
   const currency = state.preferences.currency;
   const { start, end } = monthRange(key, state.preferences.monthStartDay);
-  let total = 0;
+  let total = 0n;
   for (const tx of state.transactions) {
     if (tx.type !== 'expense') continue;
     if (tx.categoryId !== categoryId) continue;
     if (tx.currency !== currency) continue;
     if (tx.date < start || tx.date > end) continue;
-    total += tx.amount;
+    total += toMinor(tx.amount);
   }
-  return roundMoney(total);
+  return fromMinor(total);
 }
 
 /** Financial-month key a transaction falls into. */

@@ -41,6 +41,19 @@ export function roundMoney(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+/** Integer minor units for the currently supported two-decimal currencies. */
+export function toMinor(value) {
+  if (!Number.isFinite(value)) return 0n;
+  const n=Math.round(roundMoney(value)*100);
+  if(!Number.isSafeInteger(n))throw new RangeError('Money value exceeds safe minor-unit range.');
+  return BigInt(n);
+}
+export function fromMinor(value) {
+  const n=Number(value);
+  if(!Number.isSafeInteger(n))throw new RangeError('Money total exceeds safe minor-unit range.');
+  return n/100;
+}
+
 export function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }

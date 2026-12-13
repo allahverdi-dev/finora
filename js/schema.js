@@ -130,7 +130,7 @@ function cleanTimestamp(value) {
 }
 
 function cleanCurrency(value, fallback) {
-  return typeof value === 'string' && CURRENCIES[value] ? value : fallback;
+  return typeof value === 'string' && Object.hasOwn(CURRENCIES,value) ? value : fallback;
 }
 
 function toArray(value) {
@@ -183,6 +183,7 @@ function normalizeAccounts(raw, report, fallbackCurrency) {
       name: name || 'Account',
       type: cleanEnum(entry.type, ACCOUNT_TYPES, 'checking'),
       currency: cleanCurrency(entry.currency, fallbackCurrency),
+      archived: cleanBoolean(entry.archived, false),
       openingBalance: cleanSignedAmount(entry.openingBalance, 0)
     });
   }
@@ -195,6 +196,7 @@ function normalizeAccounts(raw, report, fallbackCurrency) {
     note(report, 'repaired', 'No usable accounts were found, so the default accounts were restored.');
   }
 
+  if (accounts.length && accounts.every(a=>a.archived)) { accounts[0].archived=false; repaired++; }
   note(report, 'dropped', 'Some account records were not objects and were removed.', dropped);
   note(report, 'repaired', 'Some accounts had a duplicate id or a missing name and were repaired.', repaired);
   return accounts;
@@ -554,8 +556,8 @@ function normalizePreferences(raw, accounts, hasData, report) {
   const currency = cleanCurrency(source.currency, DEFAULT_PREFERENCES.currency);
 
   let defaultAccountId = typeof source.defaultAccountId === 'string' ? source.defaultAccountId : '';
-  if (!accounts.some((account) => account.id === defaultAccountId)) {
-    defaultAccountId = accounts.length ? accounts[0].id : '';
+  if (!accounts.some((account) => account.id === defaultAccountId && !account.archived)) {
+    defaultAccountId = accounts.find(a=>!a.archived)?.id || '';
   }
 
   const monthStartDay = isFiniteNumber(source.monthStartDay)

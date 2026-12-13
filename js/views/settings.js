@@ -325,7 +325,7 @@ function generalPanel(state, refresh) {
         description: 'Pre-selected when adding a transaction.',
         control: labelledSelect(
           'Default account',
-          state.accounts.map((account) => ({ value: account.id, label: account.name })),
+          state.accounts.filter(a=>!a.archived).map((account) => ({ value: account.id, label: account.name })),
           state.preferences.defaultAccountId,
           (value) => {
             commit((current) => ({

@@ -32,6 +32,7 @@ export function saveTransfer(input, id = null) {
   const result = validateTransfer(input, state);
   if (!result.ok) return result;
   const old = (state.transfers || []).find(t => t.id === id);
+  for(const key of ['fromAccountId','toAccountId'])if(state.accounts.find(a=>a.id===input[key])?.archived && old?.[key]!==input[key])return {ok:false,error:'Choose an active account.'};
   if (id && !old) return { ok: false, error: 'Transfer not found.' };
   const value = { ...result.value, id: old?.id || uid('trf'), createdAt: old?.createdAt || new Date().toISOString() };
   commit(s => ({ ...s, transfers: old ? s.transfers.map(t => t.id === id ? value : t) : [...(s.transfers || []), value] }));
@@ -57,17 +58,26 @@ export function saveAccount(input, id = null) {
   if (id && !previous) return { ok: false, error: 'Account no longer exists.' };
   if (previous && previous.currency !== input.currency && accountInUse(state, id))
     return { ok: false, error: 'Currency cannot change after an account has activity.' };
-  const value = { id: previous?.id || uid('acc'), name, type: input.type, currency: input.currency, openingBalance };
+  const value = { id: previous?.id || uid('acc'), name, type: input.type, currency: input.currency, openingBalance, archived:previous?.archived||false };
   commit(s => ({ ...s, accounts: previous ? s.accounts.map(a => a.id === id ? value : a) : [...s.accounts, value] }));
   return { ok: true, value };
 }
+export function setAccountArchived(id, archived) {
+  const state=getState(),account=state.accounts.find(a=>a.id===id);
+  if(!account)return {ok:false,error:'Account not found.'};
+  if(archived && !state.accounts.some(a=>a.id!==id&&!a.archived))return {ok:false,error:'Keep at least one active account.'};
+  if(archived && state.recurringItems.some(r=>r.accountId===id&&r.active))return {ok:false,error:'Pause or reassign recurring payments before archiving.'};
+  commit(s=>({...s,accounts:s.accounts.map(a=>a.id===id?{...a,archived:Boolean(archived)}:a),
+    preferences:{...s.preferences,defaultAccountId:archived&&s.preferences.defaultAccountId===id?s.accounts.find(a=>a.id!==id&&!a.archived).id:s.preferences.defaultAccountId}}));
+  return {ok:true};
+}
 export function deleteAccount(id) {
   const state = getState();
-  if (state.accounts.length <= 1 || accountInUse(state, id))
+  if (state.accounts.length <= 1 || accountInUse(state, id) || !state.accounts.some(a=>a.id!==id&&!a.archived))
     return { ok: false, error: 'Keep at least one account. Accounts with activity cannot be deleted.' };
   const accounts = state.accounts.filter(a => a.id !== id);
   commit(s => ({ ...s, accounts, preferences: { ...s.preferences,
-    defaultAccountId: s.preferences.defaultAccountId === id ? accounts[0].id : s.preferences.defaultAccountId } }));
+    defaultAccountId: s.preferences.defaultAccountId === id ? accounts.find(a=>!a.archived).id : s.preferences.defaultAccountId } }));
   return { ok: true };
 }
 export function saveCategory(input, id = null) {

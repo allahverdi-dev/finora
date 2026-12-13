@@ -2,7 +2,7 @@ import { t } from '../i18n.js';
 import { el, card, button, toast, confirmDialog } from '../ui.js';
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, CURRENCY_CODES } from '../config.js';
 import { accountBalance } from '../accounts.js';
-import { saveAccount, deleteAccount, saveTransfer, deleteTransfer, saveCategory, deleteCategory } from '../finance.js';
+import { saveAccount, deleteAccount, setAccountArchived, saveTransfer, deleteTransfer, saveCategory, deleteCategory } from '../finance.js';
 import { formatMoney, todayISO } from '../utils.js';
 function input(label, props) {
   const control = el('input', { className: 'finora-control', ...props });
@@ -33,7 +33,7 @@ function accountForm(state, account = null) {
       openingBalance: opening.control.value }, account?.id));
 }
 function transferForm(state, transfer = null) {
-  const options = state.accounts.map(a => ({ value: a.id, label: a.name + ' (' + a.currency + ')' }));
+  const options = state.accounts.filter(a=>!a.archived||a.id===transfer?.fromAccountId||a.id===transfer?.toAccountId).map(a => ({ value: a.id, label: a.name + ' (' + a.currency + ')' }));
   const from = choice('From account', options, transfer?.fromAccountId);
   const to = choice('To account', options, transfer?.toAccountId || options[1]?.value);
   const value = input('Amount', { type: 'number', min: '0.01', step: '0.01', required: true, value: transfer?.amount ?? '' });
@@ -57,9 +57,9 @@ export function render({ state }) {
     const result = action(); toast(result?.ok === false ? result.error : 'Deleted.', { variant: result?.ok === false ? 'error' : 'success' });
   } });
   const accountCards = state.accounts.map(a => el('article', {className:'card finance-panel'}, [
-    el('h3',{text:a.name}), el('p',{className:'text-sm text-2',text:ACCOUNT_TYPE_LABELS[a.type]+' · '+a.currency}),
+    el('h3',{text:a.name}), el('p',{className:'text-sm text-2',text:ACCOUNT_TYPE_LABELS[a.type]+' · '+a.currency+(a.archived?' · Archived':'')}),
     el('p',{className:'stat__value num',text:formatMoney(accountBalance(state,a.id),a.currency)}),
-    details('Edit account',accountForm(state,a)), del('Delete account?', 'Only unused accounts can be deleted.', ()=>deleteAccount(a.id))
+    details('Edit account',accountForm(state,a)), button(a.archived?'Restore account':'Archive account',{variant:'secondary',onClick:()=>{const result=setAccountArchived(a.id,!a.archived);toast(result.ok?'Account updated.':result.error,{variant:result.ok?'default':'error'});}}), del('Delete account?', 'Only unused accounts can be deleted.', ()=>deleteAccount(a.id))
   ]));
   const names = new Map(state.accounts.map(a=>[a.id,a.name]));
   const transfers = [...(state.transfers || [])].sort((a,b)=>b.date.localeCompare(a.date));

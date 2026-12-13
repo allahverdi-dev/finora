@@ -154,7 +154,7 @@ export function openTransactionForm({ transaction = null, defaults = {}, onSaved
   const accountControl = field({
     id: 'tx-account',
     label: 'Account',
-    input: select(accountOptions(state), {
+    input: select(accountOptions(state, transaction?.accountId), {
       value: transaction ? transaction.accountId : (defaults.accountId || defaultAccountId(state))
     })
   });
@@ -406,7 +406,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
   const accountControl = field({
     id: 'rec-account',
     label: 'Account',
-    input: select(accountOptions(state), {
+    input: select(accountOptions(state, item?.accountId), {
       value: item ? item.accountId : defaultAccountId(state)
     })
   });
