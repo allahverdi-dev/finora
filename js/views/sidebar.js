@@ -115,7 +115,7 @@ export function createChrome({ onThemeChange }) {
 
   /* ---------- Theme switch ---------- */
 
-  const themeButtons = [...document.querySelectorAll('[data-theme-mode]')];
+  const themeButtons = [...document.querySelectorAll('button[data-theme-mode]')];
   for (const themeButton of themeButtons) {
     themeButton.addEventListener('click', () => onThemeChange(themeButton.dataset.themeMode));
   }
