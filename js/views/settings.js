@@ -10,6 +10,7 @@ import { commit, getState, getStatus, replaceState, clearAll, flush } from '../s
 import {
   el, card, button, toast, confirmDialog, openDialog, notice, select, announce, clear, append, field
 } from '../ui.js';
+import { encryptBackup, decryptBackup } from '../crypto-backup.js';
 import { buildDemoState } from '../demo.js';
 import { validateDisplayName } from '../profile.js';
 import {
@@ -406,6 +407,46 @@ function currencyPanel(state, refresh) {
   });
 }
 
+function encryptedBackupPanel(refresh) {
+  const password = el('input',{className:'input',type:'password',attrs:{autocomplete:'new-password',maxlength:'1024'}});
+  const confirm = el('input',{className:'input',type:'password',attrs:{autocomplete:'new-password',maxlength:'1024'}});
+  const file = el('input',{type:'file',attrs:{accept:'.finora,.json,application/json'}});
+  const restorePassword = el('input',{className:'input',type:'password',attrs:{autocomplete:'current-password',maxlength:'1024'}});
+  const message=el('p',{className:'text-sm',attrs:{role:'status'}});
+  const labelled=(title,node)=>el('label',{className:'finora-field'},[el('span',{text:title}),node]);
+  const exportButton=button('Download encrypted backup',{variant:'secondary',onClick:async()=>{
+    exportButton.disabled=true;
+    try{
+      if(password.value!==confirm.value)throw new Error('Passwords must match.');
+      await flush();
+      const encrypted=await encryptBackup(JSON.stringify(buildBackup(getState())),password.value);
+      downloadFile(exportFilename('finora'),encrypted,'application/json');
+      password.value='';confirm.value='';message.textContent='Encrypted backup downloaded.';
+    }catch(error){message.textContent=error.message}
+    finally{exportButton.disabled=false}
+  }});
+  const importButton=button('Restore encrypted backup',{variant:'secondary',onClick:async()=>{
+    importButton.disabled=true;
+    try{
+      const encrypted=await readFileAsText(file.files?.[0],{maxBytes:22*1024*1024});
+      const plain=await decryptBackup(encrypted,restorePassword.value);
+      const envelope=JSON.parse(plain);
+      if(envelope?.app!=='Finora'||!Array.isArray(envelope?.data?.transactions))throw new Error('Not a Finora backup.');
+      const result=readBackup(plain);
+      if(!result.ok)throw new Error(result.error);
+      if(!await confirmDialog({title:'Replace all Finora data?',message:'This replaces your current local data with the decrypted backup. Export your current data first if needed.',confirmLabel:'Replace data',danger:true}))return;
+      replaceState(result.state);refresh();toast('Encrypted backup restored.');
+    }catch(error){message.textContent=error.message}
+    finally{restorePassword.value='';importButton.disabled=false}
+  }});
+  return el('div',{className:'stack',style:{padding:'var(--s-4)'}},[
+    el('h3',{text:'Encrypted backups'}),
+    el('p',{className:'text-sm text-2',text:'AES-256-GCM protected backup files. Use a strong password; it cannot be recovered. Live browser data is not encrypted by this feature.'}),
+    labelled('Backup password (12+ characters)',password),labelled('Confirm backup password',confirm),exportButton,
+    labelled('Encrypted backup file',file),labelled('Restore password',restorePassword),importButton,message
+  ]);
+}
+
 function dataPanel(state, refresh) {
   const status = getStatus();
 
@@ -528,7 +569,8 @@ function dataPanel(state, refresh) {
               { variant: 'danger', iconName: 'alert', title: 'Data is not being saved' }
             )
           ]),
-      ...rows
+      ...rows,
+      encryptedBackupPanel(refresh)
     ]
   });
 }

@@ -751,3 +751,9 @@ describe('recurrence regressions', () => {
       .toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
   });
 });
+
+describe('recurring end date',()=>{
+  test('the final date is inclusive and later occurrences are omitted',()=>{
+    expect(occurrencesBetween({nextDate:'2026-01-31',frequency:'monthly',endDate:'2026-03-31'},'2026-01-01','2026-05-01')).toEqual(['2026-01-31','2026-02-28','2026-03-31']);
+  });
+});

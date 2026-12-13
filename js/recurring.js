@@ -88,6 +88,7 @@ export function nextOccurrence(iso, frequency, anchorDay) {
 export function occurrencesBetween(item, fromISO, toISO) {
   const dates = [];
   if (!isValidISODate(item.nextDate) || !isValidISODate(fromISO) || !isValidISODate(toISO)) return dates;
+  if (isValidISODate(item.endDate) && item.endDate < toISO) toISO = item.endDate;
   if (fromISO > toISO) return dates;
 
   let cursor = item.nextDate;
@@ -124,9 +125,10 @@ export function occurrencesBetween(item, fromISO, toISO) {
  */
 export function effectiveNextDate(item, fromISO = todayISO()) {
   if (!isValidISODate(item.nextDate)) return item.nextDate;
+  if (isValidISODate(item.endDate) && (item.endDate < fromISO || item.endDate < item.nextDate)) return null;
   if (item.nextDate >= fromISO) return item.nextDate;
   const ahead = occurrencesBetween(item, fromISO, addDays(fromISO, 366));
-  return ahead.length ? ahead[0] : item.nextDate;
+  return ahead.length ? ahead[0] : (item.endDate ? null : item.nextDate);
 }
 
 /* ============================================================
@@ -148,6 +150,7 @@ export function monthlyTotals(state) {
   let excluded = 0;
 
   for (const item of activeItems(state)) {
+    if (item.endDate && (item.endDate < todayISO() || item.endDate < item.nextDate)) continue;
     if (item.currency !== currency) { excluded += 1; continue; }
     const perMonth = monthlyEquivalent(item.amount, item.frequency);
     if (item.type === 'income') income += perMonth;
@@ -236,6 +239,7 @@ export function validateRecurring(input, state) {
   if (!TX_TYPES.includes(input.type)) errors.type = 'Choose income or expense.';
   if (!FREQUENCIES.includes(input.frequency)) errors.frequency = 'Choose how often this repeats.';
   if (!isValidISODate(input.nextDate)) errors.nextDate = 'Choose the next date.';
+  if (input.endDate && (!isValidISODate(input.endDate) || input.endDate < input.nextDate)) errors.endDate = 'End date must be on or after the next date.';
 
   if (!state.categories.some((category) => category.id === input.categoryId)) {
     errors.categoryId = 'Choose a category.';
@@ -255,6 +259,7 @@ export function validateRecurring(input, state) {
           type: input.type,
           frequency: input.frequency,
           nextDate: input.nextDate,
+          endDate: input.endDate || null,
           categoryId: input.categoryId,
           accountId: input.accountId,
           currency: input.currency || state.preferences.currency,
@@ -338,6 +343,7 @@ export function markOccurrencePaid(itemId, occurrenceDate) {
     (tx) => tx.recurringId === itemId && tx.date === occurrenceDate
   );
   if (alreadyPaid) return { ok: false, duplicate: true };
+  if (item.endDate && occurrenceDate > item.endDate) return { ok: false };
 
   const transaction = addTransaction({
     title: item.title,

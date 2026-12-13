@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { encryptBackup,decryptBackup } from '../js/crypto-backup.js';
+const original=JSON.stringify({app:'Finora',data:{transactions:[]}});
+const password='correct horse battery staple';
+const encrypted=await encryptBackup(original,password);
+assert.equal(await decryptBackup(encrypted,password),original);
+await assert.rejects(()=>decryptBackup(encrypted,'wrong password'),/Incorrect password/);
+const modified=JSON.parse(encrypted);modified.data=(modified.data[0]==='0'?'1':'0')+modified.data.slice(1);
+await assert.rejects(()=>decryptBackup(JSON.stringify(modified),password),/damaged backup/);
+await assert.rejects(()=>encryptBackup(original,'short'),/12/);
+assert.notEqual(JSON.parse(await encryptBackup(original,password)).salt,JSON.parse(encrypted).salt);
+console.log('5 encrypted-backup checks passed');

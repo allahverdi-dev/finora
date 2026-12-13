@@ -6,6 +6,7 @@
 - Recurring anchor-day preservation and annual equivalent rounding fix.
 - Spreadsheet-safe CSV text fields; signed numeric amounts retained.
 - Schema v4 adds transfers.
+- Optional recurring end dates and password-encrypted backup import/export (AES-256-GCM).
 - PWA manifest and offline shell groundwork; device support requires testing.
 - Contributor, security, issue and PR documentation.
 

@@ -396,6 +396,8 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     })
   });
 
+  const endDateControl = field({ id: 'rec-end', label: 'End date (optional)', hint: 'No occurrences after this date.', input: el('input', { type: 'date', className: 'input', value: item?.endDate || '' }) });
+
   const categorySelect = select(categoryOptions(state, type), {
     value: item ? item.categoryId : ''
   });
@@ -426,6 +428,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     amount: amountControl,
     frequency: frequencyControl,
     nextDate: nextDateControl,
+    endDate: endDateControl,
     categoryId: categoryControl,
     accountId: accountControl
   };
@@ -437,7 +440,8 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
     ]),
     titleControl.field,
     el('div', { className: 'field-row' }, [amountControl.field, frequencyControl.field]),
-    el('div', { className: 'field-row' }, [nextDateControl.field, categoryControl.field]),
+    el('div', { className: 'field-row' }, [nextDateControl.field, endDateControl.field]),
+    categoryControl.field,
     accountControl.field
   ]);
 
@@ -450,6 +454,7 @@ export function openRecurringForm({ item = null, onSaved = null } = {}) {
       type,
       frequency: frequencyControl.input.value,
       nextDate: nextDateControl.input.value,
+      endDate: endDateControl.input.value,
       categoryId: categorySelect.value,
       accountId: accountControl.input.value,
       currency: item ? item.currency : getState().preferences.currency

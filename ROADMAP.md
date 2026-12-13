@@ -13,7 +13,7 @@ This roadmap describes planned work, not completed releases.
 
 ## Draft status
 
-This branch implements same-currency transfer CRUD, account create/edit/delete, custom category create/edit/delete, forecast/calendar/scenario view, recurring-date fixes, CSV formula protection, contributor documentation and offline shell groundwork. It does not implement debt accounting, account archival, FX transfers, complete recurring lifecycle, net worth, rollover, localization, encrypted backups, reliable background reminders, sync or a full browser/device QA matrix.
+This branch implements same-currency transfer CRUD, account create/edit/delete, custom category create/edit/delete, forecast/calendar/scenario view, recurring-date fixes, CSV formula protection, contributor documentation and offline shell groundwork, recurring end dates and password-encrypted backup import/export. It does not implement debt accounting, account archival, FX transfers, complete recurring lifecycle beyond end dates, net worth, rollover, localization, reliable background reminders, sync or a full browser/device QA matrix.
 
 ## Community
 

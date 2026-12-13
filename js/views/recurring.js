@@ -30,6 +30,7 @@ import { UPCOMING_WINDOW_DAYS } from '../config.js';
 function recurringRow(state, item, refresh) {
   const category = getCategory(state, item.categoryId);
   const perMonth = monthlyEquivalent(item.amount, item.frequency);
+  const next = effectiveNextDate(item);
   const showEquivalent = item.frequency !== 'monthly';
 
   const toggle = el('button', {
@@ -65,7 +66,7 @@ function recurringRow(state, item, refresh) {
         el('span', { text: frequencyLabel(item.frequency) }),
         el('span', { className: 'dot', text: '·' }),
         el('span', {
-          text: item.active ? `Next ${formatDate(effectiveNextDate(item), { withYear: true })}` : 'Paused'
+          text: item.active ? (next ? `Next ${formatDate(next, { withYear: true })}` : 'Ended') : 'Paused'
         })
       ])
     ]),

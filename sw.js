@@ -1,5 +1,5 @@
 /* Versioned same-origin application shell only. No personal data. */
-const CACHE = 'finora-shell-v1.1-draft1';
+const CACHE = 'finora-shell-v1.1-draft2';
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest",
@@ -53,6 +53,7 @@ const SHELL = [
   "./js/views/sidebar.js",
   "./js/views/transactions.js",
   "./js/pwa.js",
+  "./js/crypto-backup.js",
   "./css/planning.css"
 ];
 const urls = new Set(SHELL.map(path => new URL(path, self.registration.scope).href));
