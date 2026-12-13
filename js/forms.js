@@ -11,7 +11,7 @@ import { getState } from './store.js';
 import { el, field, select, openDialog, button, toast, announce, clear } from './ui.js';
 import { categoryOptions } from './categories.js';
 import { accountOptions, defaultAccountId, getAccount } from './accounts.js';
-import { validateTransaction, addTransaction, updateTransaction } from './transactions.js';
+import { validateTransaction, addTransaction, updateTransaction, isDebtInterest } from './transactions.js';
 import { validateBudget, addBudget, updateBudget, availableCategories } from './budgets.js';
 import { validateRecurring, addRecurring, updateRecurring } from './recurring.js';
 import { validateGoal, addGoal, updateGoal, addContribution, evaluateGoal } from './goals.js';
@@ -111,6 +111,7 @@ function monthOptions(around = currentMonthKey(), back = 12, forward = 6) {
  */
 export function openTransactionForm({ transaction = null, defaults = {}, onSaved = null } = {}) {
   const state = getState();
+  if(transaction&&isDebtInterest(state,transaction.id)){toast('Edit or reverse this payment from Debts.',{variant:'error'});return null;}
   const editing = Boolean(transaction);
 
   let type = transaction ? transaction.type : (defaults.type || 'expense');

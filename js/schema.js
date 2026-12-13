@@ -482,9 +482,10 @@ function normalizeTransfers(raw, report, accounts) {
   return transfers;
 }
 
-function normalizeDebts(raw, report) {
+function normalizeDebts(raw, report, accounts, transactions) {
   const seen = new Set(), rows = [];
-  let dropped = 0;
+  const paymentIds = new Set(), linkedIds = new Set();
+  let dropped = 0, invalidPayments = 0;
   for (const entry of toArray(raw)) {
     if (!isPlainObject(entry)) { dropped++; continue; }
     const original = cleanStrictPositiveAmount(entry.original);
@@ -495,10 +496,23 @@ function normalizeDebts(raw, report) {
     let id = cleanId(entry.id,'debt');
     if(seen.has(id)) id=uid('debt');
     seen.add(id);
-    rows.push({id, title:cleanString(entry.title,{max:120,fallback:'Debt'}),kind:entry.kind,currency,original,remaining,
+    const payments=[];let principalTotal=0;
+    for(const p of toArray(entry.payments)){
+      if(!isPlainObject(p)){invalidPayments++;continue;}
+      const principal=cleanSignedAmount(p.principal,-1),interest=cleanSignedAmount(p.interest,-1);
+      const account=accounts.find(a=>a.id===p.accountId&&a.currency===currency);
+      const tx=transactions.find(t=>t.id===p.interestTransactionId);
+      const validInterest=interest===0?!p.interestTransactionId:tx&&tx.amount===interest&&tx.accountId===p.accountId&&tx.currency===currency&&tx.date===p.date&&tx.type===(entry.kind==='owed'?'expense':'income')&&!linkedIds.has(tx.id);
+      if(!account||principal<0||interest<0||(principal===0&&interest===0)||!isValidISODate(p.date)||!validInterest||roundMoney(principalTotal+principal+remaining)>original){invalidPayments++;continue;}
+      let paymentId=cleanId(p.id,'dp');if(paymentIds.has(paymentId))paymentId=uid('dp');paymentIds.add(paymentId);
+      if(tx)linkedIds.add(tx.id);principalTotal=roundMoney(principalTotal+principal);
+      payments.push({id:paymentId,accountId:account.id,principal,interest,date:p.date,interestTransactionId:interest>0?tx.id:null,createdAt:cleanTimestamp(p.createdAt)});
+    }
+    rows.push({id, title:cleanString(entry.title,{max:120,fallback:'Debt'}),kind:entry.kind,currency,original,remaining,payments,
       dueDate:isValidISODate(entry.dueDate)?entry.dueDate:null,notes:cleanString(entry.notes,{max:MAX_NOTES}),createdAt:cleanTimestamp(entry.createdAt)});
   }
   note(report,'dropped','Invalid debt records were removed.',dropped);
+  note(report,'dropped','Invalid debt payments were removed; review debt and account balances.',invalidPayments);
   return rows;
 }
 
@@ -637,7 +651,7 @@ export function normalizeState(raw) {
 
   const transactions = normalizeTransactions(migrated.transactions, report, context);
   const transfers = normalizeTransfers(migrated.transfers, report, accounts);
-  const debts = normalizeDebts(migrated.debts, report);
+  const debts = normalizeDebts(migrated.debts, report, accounts, transactions);
   const recurringItems = normalizeRecurring(migrated.recurringItems, report, context);
   const budgets = normalizeBudgets(migrated.budgets, report, categories);
   const goals = normalizeGoals(migrated.goals, report);

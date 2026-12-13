@@ -1,7 +1,7 @@
 import { describe,test,expect } from './harness.js';
 import { createEmptyState, normalizeState } from '../js/schema.js';
 import { replaceState,getState } from '../js/store.js';
-import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund, saveDebt, netWorthByCurrency, setAccountArchived } from '../js/finance.js';
+import { addTransfer, saveTransfer, validateTransfer, deleteTransfer, forecast, saveAccount, deleteAccount, addCategory, loanSchedule, emergencyFund, saveDebt, netWorthByCurrency, setAccountArchived, recordDebtPayment, reverseDebtPayment } from '../js/finance.js';
 import { rolloverBudgets } from '../js/budgets.js';
 import { accountBalance } from '../js/accounts.js';
 import { totalsFor } from '../js/transactions.js';
@@ -115,5 +115,19 @@ describe('archival and minor-unit aggregation',()=>{
   test('minor-unit totals reconcile repeated fractional amounts',()=>{
     const tx=Array.from({length:10000},()=>({currency:'AZN',type:'expense',amount:0.01}));
     expect(totalsFor(tx,'AZN').expenses).toBe(100);
+  });
+});
+
+describe('debt payments',()=>{
+  test('principal changes cash and debt; only interest changes expense totals',()=>{
+    replaceState(state());const d=saveDebt({title:'Loan',kind:'owed',currency:'AZN',original:200,remaining:200}).value;
+    const p=recordDebtPayment(d.id,{accountId:'a',principal:50,interest:5,date:'2026-01-01'});
+    expect(p.ok).toBe(true);expect(accountBalance(getState(),'a')).toBe(445);
+    expect(getState().debts[0].remaining).toBe(150);
+    expect(totalsFor(getState().transactions,'AZN').expenses).toBe(5);
+    expect(netWorthByCurrency(getState(),'2026-01-01').find(r=>r.currency==='AZN').net).toBe(295);
+    const restored=readBackup(JSON.stringify(buildBackup(getState()))).state;
+    expect(restored.debts[0].payments).toHaveLength(1);expect(accountBalance(restored,'a')).toBe(445);
+    expect(reverseDebtPayment(d.id,p.value.id).ok).toBe(true);expect(accountBalance(getState(),'a')).toBe(500);expect(getState().debts[0].remaining).toBe(200);
   });
 });

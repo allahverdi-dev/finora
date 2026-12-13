@@ -17,7 +17,7 @@ import {
   sortTransactions,
   totalsFor,
   groupByDate,
-  deleteTransaction,
+  deleteTransaction, isDebtInterest,
   restoreTransaction,
   EMPTY_FILTERS
 } from '../transactions.js';
@@ -88,6 +88,7 @@ function activeFilterCount(filters) {
    ============================================================ */
 
 function rowActions(state, tx, refresh) {
+  if(isDebtInterest(state,tx.id))return el('span',{className:'text-xs',text:'Linked debt payment'});
   return el('span', { className: 'tx-actions' }, [
     iconButton('edit', `Edit ${tx.title}`, () => {
       openTransactionForm({ transaction: tx, onSaved: refresh });
@@ -230,7 +231,7 @@ function buildMobileList(state, rows, refresh) {
           attrs: { 'aria-label': `${tx.title}, ${formatMoney(tx.amount, tx.currency)}, ${category.name}. Open details.` },
           on: {
             click: () => openTransactionDetails(tx, {
-              onEdit: () => openTransactionForm({ transaction: tx, onSaved: refresh })
+              onEdit: isDebtInterest(state,tx.id)?null:() => openTransactionForm({ transaction: tx, onSaved: refresh })
             })
           }
         }, [

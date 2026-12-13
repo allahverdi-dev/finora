@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — financial core and planning
+- Debt repayment/collection history, principal cash postings, linked interest transactions and payment reversal.
 - Schema v5 debt/receivable register, per-currency net worth and actual-amount FX transfers.
 - Account archiving, minor-unit aggregation, custom CSV mapping and date order.
 - Beta AZ/TR/RU localization and in-app payment/backup reminders.

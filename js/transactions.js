@@ -343,7 +343,10 @@ export function addTransaction(values) {
   return transaction;
 }
 
+export function isDebtInterest(state,id){return (state.debts||[]).some(d=>(d.payments||[]).some(p=>p.interestTransactionId===id));}
+
 export function updateTransaction(id, values) {
+  if(isDebtInterest(getState(),id))return null;
   let updated = null;
   commit((state) => ({
     ...state,
@@ -363,6 +366,7 @@ export function updateTransaction(id, values) {
 
 /** Removes a transaction and returns it, so the caller can offer an undo. */
 export function deleteTransaction(id) {
+  if(isDebtInterest(getState(),id))return null;
   const removed = getState().transactions.find((tx) => tx.id === id) || null;
   if (!removed) return null;
 

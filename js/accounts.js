@@ -52,6 +52,10 @@ export function accountBalance(state, accountId, untilISO = null) {
     if (transfer.fromAccountId === accountId && transfer.currency === account.currency) balance -= toMinor(transfer.amount);
     if (transfer.toAccountId === accountId && (transfer.toCurrency || transfer.currency) === account.currency) balance += toMinor(transfer.receivedAmount ?? transfer.amount);
   }
+  for(const debt of state.debts||[])for(const p of debt.payments||[]){
+    if(p.accountId!==accountId||debt.currency!==account.currency||(untilISO&&p.date>untilISO))continue;
+    balance+=(debt.kind==='owed'?-1n:1n)*toMinor(p.principal);
+  }
   return fromMinor(balance);
 }
 

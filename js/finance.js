@@ -46,7 +46,8 @@ export function deleteTransfer(id) {
 export function accountInUse(state, id) {
   return state.transactions.some(t => t.accountId === id)
     || state.recurringItems.some(t => t.accountId === id)
-    || (state.transfers || []).some(t => t.fromAccountId === id || t.toAccountId === id);
+    || (state.transfers || []).some(t => t.fromAccountId === id || t.toAccountId === id)
+    || (state.debts || []).some(d=>(d.payments||[]).some(p=>p.accountId===id));
 }
 export function saveAccount(input, id = null) {
   const state = getState();
@@ -161,11 +162,12 @@ export function saveDebt(input,id=null) {
   const title=label(input.title,120),original=amount(input.original),remaining=amount(input.remaining,true);
   if(!title||!['owed','receivable'].includes(input.kind)||!Object.hasOwn(CURRENCIES,input.currency)||original===null||remaining===null||remaining<0||remaining>original|| (input.dueDate&&!isValidISODate(input.dueDate))) return {ok:false,error:'Enter valid debt details; outstanding balance must be between zero and original amount.'};
   if(id&&!old)return {ok:false,error:'Debt not found.'};
-  const value={id:old?.id||uid('debt'),title,kind:input.kind,currency:input.currency,original,remaining,dueDate:input.dueDate||null,notes:label(input.notes,500),createdAt:old?.createdAt||new Date().toISOString()};
+  if(old?.payments?.length&&(old.kind!==input.kind||old.currency!==input.currency||old.original!==original||old.remaining!==remaining))return {ok:false,error:'Reverse recorded payments before changing principal, currency or direction.'};
+  const value={id:old?.id||uid('debt'),title,kind:input.kind,currency:input.currency,original,remaining,payments:old?.payments||[],dueDate:input.dueDate||null,notes:label(input.notes,500),createdAt:old?.createdAt||new Date().toISOString()};
   commit(s=>({...s,debts:old?s.debts.map(d=>d.id===id?value:d):[...(s.debts||[]),value]}));
   return {ok:true,value};
 }
-export function deleteDebt(id){commit(s=>({...s,debts:(s.debts||[]).filter(d=>d.id!==id)}));return {ok:true};}
+export function deleteDebt(id){if(getState().debts?.find(d=>d.id===id)?.payments?.length)return {ok:false,error:'Reverse recorded payments before deleting this debt.'};commit(s=>({...s,debts:(s.debts||[]).filter(d=>d.id!==id)}));return {ok:true};}
 export function netWorthByCurrency(state,until=todayISO()){
   const buckets=new Map();
   const get=c=>{if(!buckets.has(c))buckets.set(c,{currency:c,accountBalance:0,owed:0,receivable:0,net:0});return buckets.get(c)};
@@ -173,4 +175,33 @@ export function netWorthByCurrency(state,until=todayISO()){
   for(const d of state.debts||[]){const row=get(d.currency);row[d.kind]=roundMoney(row[d.kind]+d.remaining);}
   for(const row of buckets.values())row.net=roundMoney(row.accountBalance+row.receivable-row.owed);
   return [...buckets.values()];
+}
+
+/** Atomic repayment: principal affects the cash account, interest is a normal
+ * income/expense transaction. Existing balances must not already include it. */
+export function recordDebtPayment(id,input){
+  const state=getState(),debt=(state.debts||[]).find(d=>d.id===id);
+  const account=state.accounts.find(a=>a.id===input.accountId);
+  const principal=amount(input.principal,true),interest=amount(input.interest,true);
+  if(!debt||!account||account.archived||account.currency!==debt.currency||principal===null||interest===null||
+    principal<0||interest<0||principal>debt.remaining||(principal===0&&interest===0)||
+    !isValidISODate(input.date)||input.date>todayISO())return {ok:false,error:'Choose a matching active account, valid past/today date, and principal within the outstanding balance.'};
+  const kind=debt.kind==='owed'?'expense':'income';
+  const category=state.categories.find(c=>c.id===(kind==='expense'?'cat-other':'cat-other-income')&&c.kind===kind)||state.categories.find(c=>c.kind===kind);
+  if(interest>0&&!category)return {ok:false,error:'Create a matching interest category first.'};
+  const now=new Date().toISOString();
+  const tx=interest>0?{id:uid('tx'),type:kind,title:('Interest: '+debt.title).slice(0,120),amount:interest,currency:debt.currency,
+    accountId:account.id,categoryId:category.id,date:input.date,notes:'Linked debt repayment',recurringId:null,createdAt:now,updatedAt:now}:null;
+  const payment={id:uid('dp'),accountId:account.id,principal,interest,date:input.date,interestTransactionId:tx?.id||null,createdAt:now};
+  commit(s=>({...s,debts:s.debts.map(d=>d.id===id?{...d,remaining:roundMoney(d.remaining-principal),payments:[...(d.payments||[]),payment]}:d),
+    transactions:tx?[tx,...s.transactions]:s.transactions}));
+  return {ok:true,value:payment};
+}
+export function reverseDebtPayment(debtId,paymentId){
+  const state=getState(),debt=(state.debts||[]).find(d=>d.id===debtId);
+  const payment=debt?.payments?.find(p=>p.id===paymentId);
+  if(!payment||roundMoney(debt.remaining+payment.principal)>debt.original)return {ok:false,error:'Payment cannot be reversed.'};
+  commit(s=>({...s,debts:s.debts.map(d=>d.id===debtId?{...d,remaining:roundMoney(d.remaining+payment.principal),payments:d.payments.filter(p=>p.id!==paymentId)}:d),
+    transactions:s.transactions.filter(t=>t.id!==payment.interestTransactionId)}));
+  return {ok:true};
 }
